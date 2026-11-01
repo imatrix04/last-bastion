@@ -329,6 +329,7 @@ function updatePlayers(state: GameState, dt: number, input: InputLike): void {
 // --------------------------------------------------------------------- vagues
 
 function updateWaves(state: GameState, dt: number, input: InputLike): void {
+  if (state.live) return
   if (state.phase === 'prep') {
     state.countdown -= dt
     if (input.wasPressed(SKIP_WAVE) && state.countdown > 0) {

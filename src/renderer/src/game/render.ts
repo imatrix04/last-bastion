@@ -225,6 +225,47 @@ export interface RenderExtra {
   /** 0 = ancien fond, 1 = nouveau fond. */
   fade?: number
   banner?: BiomeBanner | null
+  alert?: LiveAlert | null
+}
+
+/** Annonce du mode live (cadeau reçu), même style que celle du biome. */
+export interface LiveAlert {
+  label: string
+  title: string
+  subtitle: string
+  color: string
+  /** 0 → 1 sur la durée de l'annonce. */
+  progress: number
+}
+
+function drawLiveAlert(ctx: CanvasRenderingContext2D, a: LiveAlert): void {
+  const p = a.progress
+  const alpha = Math.min(1, p / 0.1, (1 - p) / 0.2)
+  if (alpha <= 0) return
+  const y = 290 + (1 - Math.min(1, p / 0.1)) * -14
+  ctx.save()
+  ctx.globalAlpha = alpha
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  const band = ctx.createLinearGradient(0, y - 46, 0, y + 46)
+  band.addColorStop(0, 'rgba(0, 0, 0, 0)')
+  band.addColorStop(0.5, 'rgba(0, 0, 0, 0.62)')
+  band.addColorStop(1, 'rgba(0, 0, 0, 0)')
+  ctx.fillStyle = band
+  ctx.fillRect(0, y - 46, WIDTH, 92)
+  ctx.font = `600 13px ${FONT}`
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.7)'
+  ctx.fillText(a.label, WIDTH / 2, y - 24)
+  ctx.font = `800 30px ${FONT}`
+  ctx.lineWidth = 5
+  ctx.strokeStyle = 'rgba(0, 0, 0, 0.8)'
+  ctx.strokeText(a.title, WIDTH / 2, y + 2)
+  ctx.fillStyle = a.color
+  ctx.fillText(a.title, WIDTH / 2, y + 2)
+  ctx.font = `italic 600 14px ${FONT}`
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.82)'
+  ctx.fillText(a.subtitle, WIDTH / 2, y + 28)
+  ctx.restore()
 }
 
 function drawBanner(ctx: CanvasRenderingContext2D, banner: BiomeBanner): void {
@@ -296,6 +337,7 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState, bg: Canv
   if (GFX.ambient) drawAmbient(ctx, biomeOf(state.wave), state.time)
   if (extra.banner) drawBanner(ctx, extra.banner)
   drawEventBanner(ctx, state)
+  if (extra.alert) drawLiveAlert(ctx, extra.alert)
   ctx.restore()
 }
 

@@ -279,6 +279,8 @@ export interface GameState {
   /** Numéro de la vague en cours (0 avant la première). */
   wave: number
   phase: Phase
+  /** Mode live : pas de vagues, seuls les spectateurs (et l'animation d'attente) font apparaître des monstres. */
+  live: boolean
   countdown: number
   spawnQueue: EnemyKind[]
   /** Délai avant la prochaine apparition à chaque entrée (même ordre que `gates`). */

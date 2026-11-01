@@ -24,7 +24,7 @@ import { HostInput, RemoteInput } from './remoteInput'
 import { biomeIndex } from './biomes'
 import { BIOMES } from './config/config'
 import { GFX } from './config/graphics'
-import { createBackground, render } from './render'
+import { createBackground, render, type LiveAlert } from './render'
 import { createState } from './state'
 import type { ChoiceRequest, GameState, HudState, RunResult } from './types'
 import { acceptRemotePose, devClearWave, devLaunchWave, devSetWave, step } from './update'
@@ -47,6 +47,9 @@ export type GameMode = 'local' | 'host' | 'client'
 /** Boucle de jeu : pas fixe de 1/60 s pour la simulation, rendu à chaque image. */
 /** Durée de l'annonce d'un nouveau biome (s). */
 const BANNER_SECONDS = 5
+/** Mode live : durée d'une annonce de cadeau (s) et nombre maximal d'annonces en attente. */
+const ALERT_SECONDS = 3
+const MAX_ALERTS = 4
 /** Mode live : nombre maximal d'ennemis à l'écran, pour que les likes ne fassent pas ramer le jeu. */
 const LIVE_ENEMY_CAP = 80
 
@@ -64,6 +67,9 @@ export class Game {
   private prevBiome = 0
   private fade = 1
   private bannerT = -1
+  /** Annonces du mode live en attente (la première est affichée) et son avancement (secondes). */
+  private alerts: { alert: Omit<LiveAlert, 'progress'> }[] = []
+  private alertT = 0
   private raf = 0
   private last = 0
   private acc = 0
@@ -196,10 +202,27 @@ export class Game {
   }
 
   /** Mode live : fait apparaître un petit monstre aux entrées, avec le pseudo de son « parrain » (affiché au-dessus tant qu'il vit) (hôte / local seulement, avec un plafond d'ennemis à l'écran). */
-  spawnLive(kind: EnemyKind, name: string): void {
-    if (this.mode === 'client' || this.ended || this.paused || this.state.enemies.length >= LIVE_ENEMY_CAP) return
+  spawnLive(kind: EnemyKind, name?: string, cap = LIVE_ENEMY_CAP): boolean {
+    if (this.mode === 'client' || this.ended || this.paused || this.state.enemies.length >= cap) return false
     spawnEnemy(this.state, kind)
-    this.state.enemies[this.state.enemies.length - 1].label = name
+    if (name) this.state.enemies[this.state.enemies.length - 1].label = name
+    return true
+  }
+
+  /** Mode live : affiche une annonce à l'écran (comme celle d'un nouveau biome). Les annonces s'enchaînent, la file est plafonnée. */
+  announceLive(label: string, title: string, subtitle: string, color: string): void {
+    if (this.mode === 'client' || this.alerts.length >= MAX_ALERTS) return
+    this.alerts.push({ alert: { label, title, subtitle, color } })
+  }
+
+  /** Mode live : plus de vagues ni de compte à rebours, on reste en combat permanent. */
+  enableLive(): void {
+    if (this.mode === 'client') return
+    this.state.live = true
+    this.state.phase = 'combat'
+    this.state.wave = Math.max(1, this.state.wave)
+    this.state.spawnQueue = []
+    this.state.countdown = 0
   }
 
   /** Résolution interne adaptée à la taille réelle affichée (écrans HiDPI, plein écran). */
@@ -254,8 +277,17 @@ export class Game {
     render(this.ctx, this.state, this.backgroundOf(this.biome), {
       prevBg: this.fade < 1 ? this.backgroundOf(this.prevBiome) : null,
       fade: this.fade,
-      banner: this.bannerT >= 0 ? { index: this.biome + 1, biome: BIOMES.list[this.biome], progress: this.bannerT / BANNER_SECONDS } : null
+      banner: this.bannerT >= 0 ? { index: this.biome + 1, biome: BIOMES.list[this.biome], progress: this.bannerT / BANNER_SECONDS } : null,
+      alert: this.alerts.length > 0 ? { ...this.alerts[0].alert, progress: this.alertT / ALERT_SECONDS } : null
     })
+    // Les annonces live défilent une par une (file d'attente), même en pause.
+    if (this.alerts.length > 0) {
+      this.alertT += dt
+      if (this.alertT >= ALERT_SECONDS) {
+        this.alerts.shift()
+        this.alertT = 0
+      }
+    }
   }
 
   /** Local et hôte : la simulation tourne ici. */

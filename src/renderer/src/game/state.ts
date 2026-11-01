@@ -34,6 +34,7 @@ export function createState(playerCount: 1 | 2, loadouts: Loadout[] = []): GameS
     baseHp: BASE.maxHp,
     wave: 0,
     phase: 'prep',
+    live: false,
     countdown: FIRST_PREP,
     spawnQueue: [],
     gateTimers: [],
