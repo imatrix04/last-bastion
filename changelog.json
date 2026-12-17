@@ -2,7 +2,7 @@
   "releases": [
     {
       "version": "1.5.5",
-      "date": "2026-10-27",
+      "date": "2026-12-17",
       "added": [
         "La forteresse change de style selon la vague : bois (vagues 1 à 10), pierre (11 à 20) puis pierre renforcée (21 et plus). Chaque style a ses propres murs d'enceinte, portes, tours d'angle, cour et socle de cristal : palissade de rondins et torches, muraille crénelée avec herse et braseros, ou acier avec liserés lumineux, veines d'énergie et éclats qui tournent autour du cristal",
         "Le cristal de la forteresse est maintenant à facettes et flotte légèrement",

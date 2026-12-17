@@ -54,7 +54,7 @@ const perWave = new Map<number, Acc>()
 let lastWave = 0
 for (let s = 0; s < 60 * 60 * 45 && !state.gameOver && state.wave <= 30; s++) {
   if (state.phase === 'prep' && (state.countdown === 20 || s === 0)) prep()
-  state.baseHp = state.baseMaxHp ?? 1e9
+  state.baseHp = BASE.maxHp
   step(state, STEP, input)
   if (s % SNAPSHOT_STEPS === 0) {
     const json = JSON.stringify(encodeSnap(state))
