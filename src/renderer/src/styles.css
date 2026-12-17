@@ -92,11 +92,60 @@ kbd {
   align-items: center;
   gap: 0.6em;
   padding: 0.55em 0.9em;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 0.7em;
-  backdrop-filter: blur(3px);
   white-space: nowrap;
+}
+
+/* ---- Plaque low-poly commune au HUD : angles coupés et fond à pans.
+   ::before fait le liseré (--rim), ::after le fond. Le découpage n'est pas sur l'élément lui-même,
+   pour que le « +N » de l'or puisse en sortir. */
+.chip:not(.net-status),
+.buildbar,
+.slot,
+.ability {
+  --cut: polygon(var(--notch) 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%, 0 var(--notch));
+  --notch: 0.7em;
+  --rim: #3d5446;
+  --sheen: linear-gradient(transparent, transparent);
+  --fill: var(--panel);
+  position: relative;
+  isolation: isolate;
+}
+.chip:not(.net-status)::before,
+.chip:not(.net-status)::after,
+.buildbar::before,
+.buildbar::after,
+.slot::before,
+.slot::after,
+.ability::before,
+.ability::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  clip-path: var(--cut);
+}
+.chip:not(.net-status)::before,
+.buildbar::before,
+.slot::before,
+.ability::before {
+  inset: 0;
+  background: var(--rim);
+  transition: background-color 0.25s;
+}
+.chip:not(.net-status)::after,
+.buildbar::after,
+.slot::after,
+.ability::after {
+  inset: 2px;
+  background:
+    var(--sheen),
+    linear-gradient(245deg, rgba(255, 255, 255, 0.07) 30%, transparent 30%),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 50%, transparent 50%),
+    var(--fill);
+}
+.hud-ico {
+  flex: none;
+  width: 1.35em;
+  height: 1.35em;
 }
 .chip b {
   font-variant-numeric: tabular-nums;
@@ -108,14 +157,16 @@ kbd {
 }
 .chip.gold b {
   color: var(--gold);
-  font-size: 1.25em;
+  font-size: 1.5em;
+  font-weight: 800;
+  line-height: 1;
+  min-width: 2.2em;
+  text-shadow: 0 0.08em 0 #6b4506;
 }
 .coin {
+  flex: none;
   width: 1em;
   height: 1em;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff3b0, var(--gold) 55%, #b8860b);
-  box-shadow: 0 0 0.5em rgba(255, 213, 74, 0.5);
 }
 .hud-left {
   display: flex;
@@ -124,20 +175,25 @@ kbd {
   gap: 0.45em;
 }
 .chip.gold {
-  position: relative;
-  transition: border-color 0.25s, box-shadow 0.25s, transform 0.12s;
+  padding: 0.5em 1.1em 0.5em 0.7em;
+  --rim: #8a6a22;
+  --sheen: linear-gradient(115deg, rgba(255, 213, 74, 0.2) 2.9em, transparent 2.9em);
+  transition: transform 0.12s;
+}
+.chip.gold .coin {
+  width: 1.9em;
+  height: 1.9em;
+  filter: drop-shadow(0 0.12em 0.15em rgba(0, 0, 0, 0.6));
 }
 .chip.gold.gain {
-  border-color: var(--gold);
-  box-shadow: 0 0 1.2em rgba(255, 213, 74, 0.55);
+  --rim: var(--gold);
   transform: scale(1.06);
 }
 .chip.gold.gain b {
   text-shadow: 0 0 0.6em rgba(255, 224, 130, 0.9);
 }
 .chip.gold.spend {
-  border-color: #ff8a65;
-  box-shadow: 0 0 1em rgba(255, 112, 67, 0.4);
+  --rim: #ff8a65;
 }
 .chip.gold.gain .coin {
   animation: coin-spin 0.45s ease-out;
@@ -180,8 +236,8 @@ kbd {
 .chip.kills {
   padding: 0.35em 0.8em;
 }
-.chip.kills .skull {
-  color: #ef9a9a;
+.chip.kills {
+  --rim: #6e3b3b;
 }
 .chip.kills b {
   color: #ffcdd2;
@@ -191,23 +247,35 @@ kbd {
   font-size: 0.85em;
   font-weight: 700;
   color: #1b1b1b;
-  background: var(--gold);
-  border-color: #b8860b;
+  --fill: var(--gold);
+  --rim: #b8860b;
 }
 .chip.wave {
   font-size: 1.1em;
+  padding-left: 1.3em;
+  padding-right: 1.3em;
+  --notch: 0.9em;
+}
+.chip.base {
+  --rim: #2f6272;
 }
 .chip.base .bar {
   width: 14em;
-  height: 0.8em;
+  height: 0.9em;
   background: rgba(0, 0, 0, 0.55);
-  border-radius: 0.4em;
-  overflow: hidden;
-  border: 1px solid var(--line);
+  clip-path: polygon(0.45em 0, 100% 0, calc(100% - 0.45em) 100%, 0 100%);
+  position: relative;
+}
+.chip.base .bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(115deg, transparent 0 1.25em, rgba(0, 0, 0, 0.45) 1.25em 1.4em);
 }
 .chip.base .fill {
   height: 100%;
-  transition: width 0.15s linear;
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.35) 50%, rgba(0, 0, 0, 0.12) 50%);
+  transition: width 0.15s linear, background-color 0.3s;
 }
 
 .hud-bottom {
@@ -224,11 +292,11 @@ kbd {
   display: flex;
   flex-direction: column;
   gap: 0.4em;
-  padding: 0.55em 0.7em 0.5em;
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-top: 3px solid var(--pc);
-  border-radius: 0.7em;
+  padding: 0.65em 0.8em 0.55em;
+}
+.buildbar {
+  --notch: 1em;
+  --sheen: linear-gradient(to bottom, var(--pc) 5px, transparent 5px);
 }
 .buildbar .who {
   font-weight: 800;
@@ -250,45 +318,31 @@ kbd {
   align-items: center;
   column-gap: 0.55em;
   min-width: 8.6em;
-  padding: 0.4em 0.6em 0.4em 0.5em;
-  border: 1px solid var(--line);
-  border-radius: 0.5em;
-  background: rgba(255, 255, 255, 0.04);
+  padding: 0.45em 0.7em 0.45em 0.6em;
   transition: opacity 0.15s;
 }
+.slot {
+  --notch: 0.55em;
+  --fill: #17241c;
+}
 .slot.on {
-  border-color: var(--pc);
-  background: rgba(255, 255, 255, 0.13);
-  box-shadow: 0 0 0 1px var(--pc) inset;
+  --rim: var(--pc);
+  --fill: #2a3a31;
 }
 .slot.poor {
   opacity: 0.45;
 }
 .slot .num {
   position: absolute;
-  top: 0.15em;
-  left: 0.35em;
+  top: 0.3em;
+  left: 0.55em;
   font-size: 0.7em;
   color: var(--muted);
 }
 .slot .glyph {
   grid-area: glyph;
-  font-size: 1.9em;
-  line-height: 1;
-  width: 1.1em;
-  text-align: center;
-}
-.glyph.barricade {
-  color: #c08a4e;
-}
-.glyph.wall {
-  color: #a9afbd;
-}
-.glyph.turret {
-  color: #80deea;
-}
-.glyph.spikes {
-  color: #cfd8dc;
+  width: 2.1em;
+  height: 2.1em;
 }
 .slot .name {
   grid-area: name;
@@ -433,11 +487,33 @@ kbd {
 
 /* ------------------------------------------------------- capacités actives (HUD) */
 
-.buildbar .abilities {
+.hud-foot {
   display: flex;
+  flex-direction: column;
+  gap: 0.6em;
+}
+.ability-dock {
+  position: absolute;
+  right: 1.4em;
+  bottom: 1.1em;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.45em;
+}
+.ability-dock.stacked {
+  position: static;
+  align-self: flex-end;
+}
+.abilities {
+  display: flex;
+  align-items: center;
   gap: 0.5em;
-  justify-content: center;
-  margin: 0.45em 0 0.2em;
+}
+.abilities .who {
+  font-weight: 800;
+  font-size: 0.85em;
+  color: var(--pc);
 }
 .ability {
   position: relative;
@@ -447,10 +523,9 @@ kbd {
   align-items: center;
   column-gap: 0.45em;
   min-width: 9.5em;
-  padding: 0.3em 0.6em;
-  border-radius: 0.5em;
-  background: rgba(0, 0, 0, 0.45);
-  border: 1px solid var(--line);
+  padding: 0.35em 0.7em;
+  --notch: 0.55em;
+  --fill: #101a14;
   opacity: 0.85;
 }
 .ability .ability-ico {
@@ -488,7 +563,7 @@ kbd {
 }
 .ability.ready {
   opacity: 1;
-  border-color: #ffab40;
+  --rim: #ffab40;
 }
 .ability.ready .ability-bar i {
   background: #ffab40;
@@ -499,8 +574,8 @@ kbd {
 }
 .ability.active {
   opacity: 1;
-  border-color: #ff6d00;
-  box-shadow: 0 0 1em rgba(255, 109, 0, 0.6);
+  --rim: #ff6d00;
+  filter: drop-shadow(0 0 0.5em rgba(255, 109, 0, 0.6));
   animation: ability-pulse 0.7s ease-in-out infinite alternate;
 }
 .ability.active .ability-bar i {
@@ -512,16 +587,211 @@ kbd {
 }
 @keyframes ability-pulse {
   to {
-    box-shadow: 0 0 1.5em rgba(255, 145, 0, 0.9);
+    filter: drop-shadow(0 0 0.8em rgba(255, 145, 0, 0.9));
   }
 }
 
 /* L'or de chaque joueur (coop) : pastille à la couleur du joueur */
 .chip.gold.tagged {
-  border-left: 3px solid var(--pc, var(--gold));
+  padding-left: 0.9em;
+}
+.chip.gold.tagged {
+  --sheen: linear-gradient(to right, var(--pc, var(--gold)) 4px, transparent 4px);
 }
 .gold-tag {
   font-size: 0.8em;
   font-weight: 800;
   color: var(--pc, var(--muted));
+}
+
+.slot .cost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25em;
+}
+
+/* ----------------------------------------------- ouverture / fermeture de la barre (touche H) */
+.buildbar {
+  interpolate-size: allow-keywords;
+  transition: padding 0.35s;
+  gap: 0;
+}
+.bb-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4em;
+  width: max-content;
+  height: auto;
+  padding-top: 0.4em;
+  overflow: clip;
+  /* « clip » ne supprime pas la taille minimale du contenu : sans ça la barre repliée reste haute. */
+  min-width: 0;
+  min-height: 0;
+  transition:
+    height 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.08),
+    width 0.42s cubic-bezier(0.2, 0.9, 0.25, 1),
+    padding 0.42s,
+    opacity 0.25s;
+}
+/* Le contenu garde sa taille pendant le repli : il est rogné, jamais remis à la ligne (sinon la barre s'étire en hauteur). */
+.bb-body > * {
+  flex: none;
+  width: max-content;
+  white-space: nowrap;
+}
+.buildbar.folded .bb-body {
+  width: 0;
+  height: 0;
+  padding-top: 0;
+  opacity: 0;
+}
+.buildbar .current {
+  width: auto;
+  overflow: clip;
+  white-space: nowrap;
+  transition:
+    width 0.35s cubic-bezier(0.2, 0.9, 0.25, 1),
+    opacity 0.25s,
+    transform 0.35s;
+}
+.buildbar:not(.folded) .current {
+  width: 0;
+  opacity: 0;
+  transform: translateX(-0.8em);
+}
+.buildbar .fold .chevron {
+  display: inline-block;
+  transition: transform 0.45s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.buildbar.folded .fold .chevron {
+  transform: rotate(180deg);
+}
+/* Les cases arrivent une à une en claquant, puis repartent vers le bas. */
+.buildbar .slot {
+  transition:
+    opacity 0.15s,
+    transform 0.2s;
+}
+.buildbar.folded .slot {
+  transform: translateY(1.4em) scale(0.85);
+}
+.buildbar.opening .slot {
+  animation: slot-in 0.45s cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+  animation-delay: calc(0.08s + var(--i) * 0.06s);
+}
+@keyframes slot-in {
+  from {
+    transform: translateY(1.6em) scale(0.7) skewX(-8deg);
+    filter: brightness(2.6);
+    opacity: 0;
+  }
+}
+/* Éclat du liseré et balayage lumineux à la couleur du joueur. */
+.buildbar.opening::before {
+  animation: rim-flash-a 0.55s ease-out;
+}
+.buildbar.closing::before {
+  animation: rim-flash-b 0.45s ease-out;
+}
+@keyframes rim-flash-a {
+  0%,
+  35% {
+    background: var(--pc);
+  }
+}
+@keyframes rim-flash-b {
+  0%,
+  35% {
+    background: var(--pc);
+  }
+}
+.bb-fx {
+  position: absolute;
+  inset: 2px;
+  clip-path: var(--cut);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.bb-fx::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 35%;
+  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--pc) 55%, transparent) 70%, #fff 72%, transparent 74%);
+  transform: translateX(-110%) skewX(-24deg);
+  animation: bb-sweep 0.55s cubic-bezier(0.3, 0.6, 0.4, 1) forwards;
+}
+.buildbar.closing .bb-fx::before {
+  animation-direction: reverse;
+  animation-fill-mode: both;
+}
+@keyframes bb-sweep {
+  to {
+    transform: translateX(330%) skewX(-24deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bb-body,
+  .buildbar .current,
+  .buildbar .slot,
+  .buildbar .fold .chevron {
+    transition: none;
+  }
+  .buildbar .slot,
+  .buildbar::before {
+    animation: none !important;
+  }
+  .bb-fx {
+    display: none;
+  }
+}
+.buildbar .head {
+  white-space: nowrap;
+}
+
+/* Une couleur par capacité (icône, liseré et jauge quand elle est prête ou active). */
+.ability {
+  --ac: #ffab40;
+}
+.ability.frostWave {
+  --ac: #4fc3f7;
+}
+.ability.repairKit {
+  --ac: #69f0ae;
+}
+.ability.flare {
+  --ac: #ff8a80;
+}
+.ability .ability-ico {
+  color: var(--ac);
+}
+.ability.ready,
+.ability.active {
+  --rim: var(--ac);
+}
+.ability.ready .ability-bar i,
+.ability.active .ability-bar i {
+  background: var(--ac);
+}
+.ability.ready .ability-time,
+.ability.active .ability-time {
+  color: var(--ac);
+}
+.ability.active {
+  filter: drop-shadow(0 0 0.6em var(--ac));
+  animation: ability-glow 0.7s ease-in-out infinite alternate;
+}
+@keyframes ability-glow {
+  to {
+    filter: drop-shadow(0 0 1em var(--ac));
+  }
+}
+
+/* Coin en bas à droite : les capacités sont en colonne, assez étroite pour ne jamais passer sous la barre centrée.
+   En coop (au-dessus de la barre du joueur 2) elles restent en ligne. */
+.ability-dock:not(.stacked) .abilities {
+  flex-direction: column;
+  align-items: stretch;
 }

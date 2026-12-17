@@ -29,8 +29,11 @@ export function drawWall(ctx: CanvasRenderingContext2D, b: Building, links: numb
   const y = b.row * TILE
   const rnd = seeded(b.col, b.row, 0)
 
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
-  ctx.fillRect(x + 3, y + 6, TILE, TILE)
+  // Ombre portée en deux couches (bord adouci)
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.14)'
+  ctx.fillRect(x + 4, y + 8, TILE, TILE)
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.22)'
+  ctx.fillRect(x + 2, y + 4, TILE, TILE)
 
   ctx.save()
   ctx.beginPath()
@@ -99,8 +102,30 @@ function drawPalisade(ctx: CanvasRenderingContext2D, x: number, y: number, links
     const lx = x + i * w
     const tip = links & LINK_N ? y : y + 1 + Math.floor(stagger * 4)
     const body = links & LINK_N ? y : tip + 5
-    ctx.fillStyle = colors[Math.floor(pick * colors.length)]
+    const wood = colors[Math.floor(pick * colors.length)]
+    // Rondin : ombré comme un cylindre (lumière à gauche)
+    const cyl = ctx.createLinearGradient(lx, 0, lx + w, 0)
+    cyl.addColorStop(0, wood)
+    cyl.addColorStop(0.3, 'rgba(255, 225, 170, 0.9)')
+    cyl.addColorStop(0.45, wood)
+    cyl.addColorStop(1, '#4a2e12')
+    ctx.fillStyle = wood
     ctx.fillRect(lx, body, w, y + TILE - body)
+    ctx.globalAlpha = 0.55
+    ctx.fillStyle = cyl
+    ctx.fillRect(lx, body, w, y + TILE - body)
+    ctx.globalAlpha = 1
+    // Veines du bois
+    ctx.strokeStyle = 'rgba(60, 34, 12, 0.35)'
+    ctx.lineWidth = 0.7
+    ctx.beginPath()
+    for (const gx of [0.35, 0.7]) {
+      const vx = lx + w * gx
+      ctx.moveTo(vx, body + 2)
+      ctx.quadraticCurveTo(vx + (knot - 0.5) * 2.5, y + TILE * 0.55, vx, y + TILE)
+    }
+    ctx.stroke()
+    ctx.fillStyle = wood
     if (!(links & LINK_N)) {
       ctx.beginPath()
       ctx.moveTo(lx, body)
@@ -137,8 +162,17 @@ function drawPalisade(ctx: CanvasRenderingContext2D, x: number, y: number, links
     ctx.fillRect(rx, y + ry, rw, 5)
     ctx.fillStyle = 'rgba(255, 255, 255, 0.16)'
     ctx.fillRect(rx, y + ry, rw, 1)
-    ctx.fillStyle = '#cfd8dc'
-    for (let i = 0; i < 4; i++) ctx.fillRect(x + i * w + w / 2 - 1, y + ry + 2, 2, 2)
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)'
+    ctx.fillRect(rx, y + ry + 4, rw, 1)
+    for (let i = 0; i < 4; i++) {
+      const nx = x + i * w + w / 2
+      ctx.fillStyle = '#5f6b70'
+      ctx.beginPath()
+      ctx.arc(nx, y + ry + 2.5, 1.4, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#eceff1'
+      ctx.fillRect(nx - 0.8, y + ry + 1.4, 0.9, 0.9)
+    }
   }
   drawEdges(ctx, x, y, links & ~LINK_N, 'rgba(255, 235, 200, 0.2)')
 }
@@ -158,8 +192,21 @@ function drawStone(ctx: CanvasRenderingContext2D, x: number, y: number, links: n
       const tint = rnd() - 0.5
       ctx.fillStyle = tint > 0 ? `rgba(255, 255, 255, ${tint * 0.2})` : `rgba(0, 0, 0, ${-tint * 0.22})`
       ctx.fillRect(x + cuts[i], y + y0, cuts[i + 1] - cuts[i], y1 - y0)
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.12)'
-      ctx.fillRect(x + cuts[i], y + y0, cuts[i + 1] - cuts[i], 2)
+      const bx0 = x + cuts[i]
+      const bw = cuts[i + 1] - cuts[i]
+      const bh = y1 - y0
+      // Biseau du bloc : lumière en haut / à gauche, ombre en bas / à droite
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.16)'
+      ctx.fillRect(bx0, y + y0, bw, 2)
+      ctx.fillRect(bx0, y + y0, 1.5, bh)
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)'
+      ctx.fillRect(bx0, y + y1 - 2.5, bw, 2.5)
+      ctx.fillRect(bx0 + bw - 2, y + y0, 2, bh)
+      // Grain de la pierre
+      for (let k = 0; k < 4; k++) {
+        ctx.fillStyle = rnd() < 0.5 ? 'rgba(0, 0, 0, 0.18)' : 'rgba(255, 255, 255, 0.14)'
+        ctx.fillRect(bx0 + 2 + rnd() * (bw - 5), y + y0 + 2 + rnd() * (bh - 5), 1.2, 1.2)
+      }
     }
   }
   ctx.strokeStyle = '#4a4f5c'
@@ -177,9 +224,12 @@ function drawStone(ctx: CanvasRenderingContext2D, x: number, y: number, links: n
   }
   ctx.stroke()
   if (crenel) {
-    ctx.fillStyle = '#2c313b'
+    const gap = ctx.createLinearGradient(0, y, 0, y + 7)
+    gap.addColorStop(0, '#12151b')
+    gap.addColorStop(1, '#3a404c')
+    ctx.fillStyle = gap
     ctx.fillRect(x + 15, y, 10, 7)
-    ctx.fillStyle = '#9aa1b0'
+    ctx.fillStyle = '#b4bac7'
     ctx.fillRect(x + 15, y + 7, 10, 1.5)
     ctx.fillStyle = 'rgba(0, 0, 0, 0.4)'
     ctx.fillRect(x + 15, y, 1.5, 7)
@@ -225,15 +275,30 @@ function drawBronze(ctx: CanvasRenderingContext2D, x: number, y: number, links: 
       ctx.fillStyle = 'rgba(255, 240, 200, 0.35)'
       ctx.fillRect(px0, py0, px1 - px0, 2)
       ctx.fillRect(px0, py0, 2, py1 - py0)
-      ctx.fillStyle = '#3e2410'
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
+      ctx.fillRect(px0, py1 - 2, px1 - px0, 2)
+      ctx.fillRect(px1 - 2, py0, 2, py1 - py0)
       for (const [rx, ry] of [
         [px0 + 3.5, py0 + 3.5],
         [px1 - 3.5, py0 + 3.5],
         [px0 + 3.5, py1 - 3.5],
         [px1 - 3.5, py1 - 3.5]
       ]) {
+        // Coulure de vert-de-gris sous le rivet
+        if (rnd() < 0.35) {
+          const drip = ctx.createLinearGradient(0, ry, 0, ry + 8)
+          drip.addColorStop(0, 'rgba(79, 190, 150, 0.45)')
+          drip.addColorStop(1, 'rgba(79, 190, 150, 0)')
+          ctx.fillStyle = drip
+          ctx.fillRect(rx - 0.8, ry, 1.6, 8)
+        }
+        ctx.fillStyle = '#3e2410'
         ctx.beginPath()
-        ctx.arc(rx, ry, 1.3, 0, Math.PI * 2)
+        ctx.arc(rx, ry, 1.7, 0, Math.PI * 2)
+        ctx.fill()
+        ctx.fillStyle = '#f6d39a'
+        ctx.beginPath()
+        ctx.arc(rx - 0.5, ry - 0.5, 0.7, 0, Math.PI * 2)
         ctx.fill()
       }
     }
@@ -277,21 +342,65 @@ function drawSteel(ctx: CanvasRenderingContext2D, x: number, y: number, links: n
   ctx.lineTo(x + 5, y + TILE - 5)
   ctx.stroke()
   const pulse = 0.55 + 0.35 * Math.sin(time * 3 + b.col * 0.9 + b.row * 0.6 + rnd() * 6)
+  // Conduits d'énergie vers les murs reliés : une impulsion lumineuse y circule
+  const cx = x + TILE / 2
+  const cy = y + TILE / 2
+  for (const [bit, dx, dy] of [
+    [LINK_N, 0, -1],
+    [LINK_E, 1, 0],
+    [LINK_S, 0, 1],
+    [LINK_W, -1, 0]
+  ] as const) {
+    if (!(links & bit)) continue
+    const ex = cx + dx * TILE / 2
+    const ey = cy + dy * TILE / 2
+    ctx.strokeStyle = '#141a22'
+    ctx.lineWidth = 4
+    ctx.beginPath()
+    ctx.moveTo(cx, cy)
+    ctx.lineTo(ex, ey)
+    ctx.stroke()
+    ctx.strokeStyle = `rgba(128, 222, 234, ${0.35 + 0.3 * pulse})`
+    ctx.lineWidth = 1.4
+    ctx.stroke()
+    const k = (time * 1.6 + (b.col + b.row) * 0.5) % 1
+    const fwd = dx + dy > 0 ? k : 1 - k
+    const g = ctx.createRadialGradient(cx + dx * fwd * TILE / 2, cy + dy * fwd * TILE / 2, 0, cx + dx * fwd * TILE / 2, cy + dy * fwd * TILE / 2, 4)
+    g.addColorStop(0, 'rgba(230, 252, 255, 0.95)')
+    g.addColorStop(1, 'rgba(128, 222, 234, 0)')
+    ctx.fillStyle = g
+    ctx.fillRect(cx + dx * fwd * TILE / 2 - 4, cy + dy * fwd * TILE / 2 - 4, 8, 8)
+  }
+  // Noyau hexagonal serti
+  ctx.fillStyle = '#1a2029'
+  ctx.strokeStyle = '#8a96a8'
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  for (let i = 0; i < 6; i++) ctx.lineTo(cx + Math.cos((i * Math.PI) / 3) * 6.5, cy + Math.sin((i * Math.PI) / 3) * 6.5)
+  ctx.closePath()
+  ctx.fill()
+  ctx.stroke()
   const core = ctx.createRadialGradient(x + 20, y + 20, 0, x + 20, y + 20, 9)
   core.addColorStop(0, `rgba(160, 245, 255, ${pulse})`)
   core.addColorStop(1, 'rgba(80, 200, 230, 0)')
   ctx.fillStyle = core
   ctx.fillRect(x + 8, y + 8, 24, 24)
-  ctx.fillStyle = '#eceff1'
   for (const [px, py] of [
     [5, 5],
     [TILE - 5, 5],
     [5, TILE - 5],
     [TILE - 5, TILE - 5]
   ]) {
+    ctx.fillStyle = '#1b2129'
+    ctx.beginPath()
+    ctx.arc(x + px + 0.4, y + py + 0.5, 2.1, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = '#b0bcc8'
     ctx.beginPath()
     ctx.arc(x + px, y + py, 1.7, 0, Math.PI * 2)
     ctx.fill()
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(x + px - 0.9, y + py - 0.9, 0.9, 0.9)
   }
   ctx.fillStyle = `rgba(128, 222, 234, ${0.35 + pulse * 0.4})`
   if (!(links & LINK_N)) ctx.fillRect(l, y + 3, r - l, 1)

@@ -147,7 +147,7 @@ export const isUnlockId = (v: unknown): v is UnlockId => typeof v === 'string' &
 
 // ------------------------------------------------------------- améliorations du joueur
 
-export type PerkId = 'speed' | 'fireRate' | 'range' | 'damage' | 'bulletSpeed' | 'overclock' | 'precision' | 'turrets' | 'fireBullets' | 'spikes'
+export type PerkId = 'speed' | 'fireRate' | 'range' | 'damage' | 'bulletSpeed' | 'overclock' | 'precision' | 'turrets' | 'fireBullets' | 'spikes' | 'frostWave' | 'repairKit' | 'flare'
 
 export interface PerkDef {
   id: PerkId
@@ -208,13 +208,42 @@ export const PERKS: readonly PerkDef[] = [
     blurbParams: { base: SPIKE_LIMIT.base, max: SPIKE_LIMIT.base + SPIKE_LIMIT.perRank * PERK_BALANCE.spikes.costs.length },
     costs: PERK_BALANCE.spikes.costs,
     perRank: PERK_BALANCE.spikes.perRank
+  },
+  {
+    id: 'frostWave',
+    group: 'ability',
+    nameKey: 'perk.frostWave.name',
+    blurbKey: 'perk.frostWave.blurb',
+    costs: PERK_BALANCE.frostWave.costs,
+    perRank: PERK_BALANCE.frostWave.perRank
+  },
+  {
+    id: 'repairKit',
+    group: 'ability',
+    nameKey: 'perk.repairKit.name',
+    blurbKey: 'perk.repairKit.blurb',
+    costs: PERK_BALANCE.repairKit.costs,
+    perRank: PERK_BALANCE.repairKit.perRank
+  },
+  {
+    id: 'flare',
+    group: 'ability',
+    nameKey: 'perk.flare.name',
+    blurbKey: 'perk.flare.blurb',
+    costs: PERK_BALANCE.flare.costs,
+    perRank: PERK_BALANCE.flare.perRank
   }
 ]
 
 // ------------------------------------------------------------- capacités actives
 
 /** L'ordre fixe l'index envoyé sur le réseau : seulement ajouter à la fin. `perk` : l'amélioration qui la débloque (rang 1) et la fait progresser. */
-export const ABILITIES = [{ id: 'fireBullets', perk: 'fireBullets' }] as const
+export const ABILITIES = [
+  { id: 'fireBullets', perk: 'fireBullets' },
+  { id: 'frostWave', perk: 'frostWave' },
+  { id: 'repairKit', perk: 'repairKit' },
+  { id: 'flare', perk: 'flare' }
+] as const
 export type AbilityId = (typeof ABILITIES)[number]['id']
 export { ABILITY_SLOTS }
 

@@ -32,14 +32,22 @@ export function drawFortress(ctx: CanvasRenderingContext2D, state: GameState): v
   const tier = fortressTier(state.wave)
   const time = state.time
 
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.35)'
-  ctx.fillRect(x + 6, y + 9, w, h)
+  // Ombre portée adoucie (trois couches)
+  for (const [o, a] of [
+    [12, 0.1],
+    [8, 0.14],
+    [4, 0.2]
+  ]) {
+    ctx.fillStyle = `rgba(0, 0, 0, ${a})`
+    ctx.fillRect(x + o * 0.6, y + o, w, h)
+  }
 
   ctx.save()
   ctx.translate(x, y)
   ctx.scale(w / S, h / S)
 
   drawCourtyard(ctx, tier, time)
+  drawCourtyardShade(ctx)
   drawCrystal(ctx, tier, time, ratio)
   for (let i = 0; i < 4; i++) {
     ctx.save()
@@ -51,8 +59,101 @@ export function drawFortress(ctx: CanvasRenderingContext2D, state: GameState): v
     drawTower(ctx, tier, time)
     ctx.restore()
   }
+  drawTowerTops(ctx, tier, time)
   drawFortressWear(ctx, ratio, time)
   ctx.restore()
+}
+
+/** Ombre des remparts sur la cour : la cour paraît en contrebas. */
+function drawCourtyardShade(ctx: CanvasRenderingContext2D): void {
+  const d = 10
+  for (const [x0, y0, x1, y1, rx, ry, rw, rh] of [
+    [0, 14, 0, 14 + d, 14, 14, 92, d],
+    [0, 106, 0, 106 - d, 14, 106 - d, 92, d],
+    [14, 0, 14 + d, 0, 14, 14, d, 92],
+    [106, 0, 106 - d, 0, 106 - d, 14, d, 92]
+  ]) {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1)
+    g.addColorStop(0, 'rgba(0, 0, 0, 0.38)')
+    g.addColorStop(1, 'rgba(0, 0, 0, 0)')
+    ctx.fillStyle = g
+    ctx.fillRect(rx, ry, rw, rh)
+  }
+}
+
+/** Sommet des tours, dessiné sans rotation pour que le vent souffle dans le même sens partout : drapeaux, ou balises. */
+function drawTowerTops(ctx: CanvasRenderingContext2D, tier: FortressTier, time: number): void {
+  const tops: Array<[number, number]> = [
+    [14, 14],
+    [106, 14],
+    [14, 106],
+    [106, 106]
+  ]
+  tops.forEach(([px, py], i) => {
+    if (tier === 2) {
+      // Balise qui clignote à tour de rôle
+      const on = Math.pow(Math.max(0, Math.sin(time * 2.2 - i * 1.4)), 12)
+      const g = ctx.createRadialGradient(px, py, 0, px, py, 14)
+      g.addColorStop(0, `rgba(200, 250, 255, ${0.15 + 0.75 * on})`)
+      g.addColorStop(1, 'rgba(128, 222, 234, 0)')
+      ctx.fillStyle = g
+      ctx.fillRect(px - 14, py - 14, 28, 28)
+      ctx.fillStyle = on > 0.3 ? '#ffffff' : '#80deea'
+      ctx.beginPath()
+      ctx.arc(px, py, 2, 0, Math.PI * 2)
+      ctx.fill()
+      return
+    }
+    // Mât et drapeau qui ondule (bois : rouge, pierre : bleu roi), liseré doré
+    const cloth = tier === 0 ? ['#e53935', '#9a1c1c'] : ['#3d5afe', '#1a237e']
+    const fw = 15
+    const fh = 8
+    const top = py - 14
+    ctx.strokeStyle = '#2b1d10'
+    ctx.lineWidth = 1.4
+    ctx.beginPath()
+    ctx.moveTo(px, py)
+    ctx.lineTo(px, top - 1)
+    ctx.stroke()
+    const wave = (u: number, v: number): [number, number] => {
+      const k = u / fw
+      return [px + u, top + v + Math.sin(time * 5 - k * 4 + i) * 1.8 * k]
+    }
+    const g = ctx.createLinearGradient(px, 0, px + fw, 0)
+    g.addColorStop(0, cloth[1])
+    g.addColorStop(0.5, cloth[0])
+    g.addColorStop(1, cloth[1])
+    ctx.fillStyle = g
+    ctx.beginPath()
+    const steps = 6
+    for (let s = 0; s <= steps; s++) {
+      const [qx, qy] = wave((s / steps) * fw, 0)
+      if (s === 0) ctx.moveTo(qx, qy)
+      else ctx.lineTo(qx, qy)
+    }
+    // Queue d'aronde au bout
+    const [ex, ey] = wave(fw - 4, fh / 2)
+    const [bx, by] = wave(fw, fh)
+    ctx.lineTo(ex, ey)
+    ctx.lineTo(bx, by)
+    for (let s = steps; s >= 0; s--) {
+      const [qx, qy] = wave((s / steps) * fw, fh)
+      ctx.lineTo(qx, qy)
+    }
+    ctx.closePath()
+    ctx.fill()
+    ctx.strokeStyle = '#ffd54a'
+    ctx.lineWidth = 0.7
+    ctx.stroke()
+    // Pli éclairé
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)'
+    const [lx, ly] = wave(fw * 0.35, 1.5)
+    ctx.fillRect(lx, ly, 3, fh - 3)
+    ctx.fillStyle = '#ffd54a'
+    ctx.beginPath()
+    ctx.arc(px, top - 1.5, 1.4, 0, Math.PI * 2)
+    ctx.fill()
+  })
 }
 
 // ───────────────────────────────────────────────────────────── cour intérieure
@@ -205,6 +306,33 @@ function drawCrystal(ctx: CanvasRenderingContext2D, tier: FortressTier, time: nu
   ctx.arc(C, C, 52, 0, Math.PI * 2)
   ctx.fill()
 
+  // Rayons de lumière qui tournent lentement derrière le cristal
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  ctx.translate(C, C)
+  ctx.rotate(time * 0.25)
+  for (let k = 0; k < 6; k++) {
+    ctx.rotate(Math.PI / 3)
+    const len = 34 + 6 * Math.sin(time * 1.7 + k * 2)
+    const ray = ctx.createLinearGradient(0, 0, len, 0)
+    ray.addColorStop(0, `rgba(${glowRgb}, ${0.32 * flicker})`)
+    ray.addColorStop(1, `rgba(${glowRgb}, 0)`)
+    ctx.fillStyle = ray
+    ctx.beginPath()
+    ctx.moveTo(0, 0)
+    ctx.lineTo(len, -3.5)
+    ctx.lineTo(len, 3.5)
+    ctx.closePath()
+    ctx.fill()
+  }
+  ctx.restore()
+
+  // Ombre du cristal sur le socle (il flotte)
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
+  ctx.beginPath()
+  ctx.ellipse(C + 2, C + 16, 9 - Math.sin(time * 2) * 1.2, 3, 0, 0, Math.PI * 2)
+  ctx.fill()
+
   // Cristal à facettes, qui flotte
   const cs = tier === 0 ? 1 : tier === 1 ? 1.1 : 1.25
   const hw = 12.75 * cs
@@ -235,10 +363,50 @@ function drawCrystal(ctx: CanvasRenderingContext2D, tier: FortressTier, time: nu
   ctx.lineTo(C - hw, cy)
   ctx.closePath()
   ctx.stroke()
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.85)'
+  // Arêtes internes et reflet qui glisse sur la facette éclairée
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)'
+  ctx.lineWidth = 0.8
+  ctx.beginPath()
+  ctx.moveTo(C, cy - hh)
+  ctx.lineTo(C, cy + hh)
+  ctx.moveTo(C - hw, cy)
+  ctx.lineTo(C + hw, cy)
+  ctx.stroke()
+  const sweep = (time * 0.5) % 1.6
+  if (sweep < 1) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.moveTo(C, cy - hh)
+    ctx.lineTo(C - hw, cy)
+    ctx.lineTo(C, cy)
+    ctx.closePath()
+    ctx.clip()
+    const sy = cy - hh + sweep * hh * 1.2
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.55)'
+    ctx.beginPath()
+    ctx.moveTo(C - hw, sy + 3)
+    ctx.lineTo(C, sy - 3)
+    ctx.lineTo(C, sy)
+    ctx.lineTo(C - hw, sy + 6)
+    ctx.closePath()
+    ctx.fill()
+    ctx.restore()
+  }
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'
   ctx.beginPath()
   ctx.arc(C - hw * 0.25, cy - hh * 0.45, 1.6, 0, Math.PI * 2)
   ctx.fill()
+  // Étincelles qui montent du cristal
+  for (let k = 0; k < 5; k++) {
+    const p = (time * 0.35 + k / 5) % 1
+    const sx = C + Math.sin(k * 2.3 + time * 0.8) * (6 + k * 2)
+    const sy2 = cy + 8 - p * 34
+    const tw = Math.sin(p * Math.PI)
+    ctx.fillStyle = `rgba(${glowRgb}, ${0.9 * tw * flicker})`
+    ctx.fillRect(sx - 0.8, sy2 - 0.8, 1.6, 1.6)
+    ctx.fillStyle = `rgba(255, 255, 255, ${0.8 * tw})`
+    ctx.fillRect(sx - 0.4, sy2 - 0.4, 0.8, 0.8)
+  }
 
   if (tier === 2) {
     ctx.fillStyle = hot > 0 ? 'rgba(255, 190, 150, 0.9)' : 'rgba(180, 245, 255, 0.9)'
@@ -350,6 +518,11 @@ function drawCurtain(ctx: CanvasRenderingContext2D, tier: FortressTier, time: nu
     ctx.fillStyle = `rgba(128, 222, 234, ${0.5 + 0.4 * pulse})`
     ctx.fillRect(28, -1, 64, 1.2)
   }
+  // Relief du rempart : arête claire côté extérieur, ombre côté cour
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.12)'
+  ctx.fillRect(28, 0, 64, 1.2)
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
+  ctx.fillRect(28, 14.5, 64, 1.5)
 }
 
 // ───────────────────────────────────────────────────────────── porte (face du haut)
@@ -369,6 +542,12 @@ function torch(ctx: CanvasRenderingContext2D, px: number, py: number, time: numb
   ctx.beginPath()
   ctx.ellipse(px, py + 0.6, 1.2, 1.9 + f * 0.4, 0, 0, Math.PI * 2)
   ctx.fill()
+  // Braises qui s'envolent
+  for (let k = 0; k < 2; k++) {
+    const p = (time * 1.3 + phase * 0.37 + k * 0.5) % 1
+    ctx.fillStyle = `rgba(255, 200, 100, ${1 - p})`
+    ctx.fillRect(px + Math.sin(p * 9 + phase + k) * 2, py - 3 - p * 9, 1, 1)
+  }
 }
 
 function drawGate(ctx: CanvasRenderingContext2D, tier: FortressTier, time: number): void {

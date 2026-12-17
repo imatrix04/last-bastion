@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { BARRICADE_TIERS, BUILDS, OVERCLOCK_LEVELS, PLAYER, SPIKE_LEVELS } from '../game/config/constants'
-import { ABILITY_CONFIG, SPIKE_LIMIT, TURRET_LIMIT } from '../game/config/config'
+import { abilityLine } from '../game/abilities'
+import { SPIKE_LIMIT, TURRET_LIMIT } from '../game/config/config'
 import { PERKS, UNLOCKS, UNLOCK_BY_ID, perkMult, type PerkDef, type PerkId, type TreeBranch, type UnlockDef, type UnlockId } from '../game/config/progress'
 import { TURRET_BASE_MAX_LEVEL, TURRET_BRANCHES, TURRET_EVOLVE_LEVEL, TURRET_MAX_LEVEL, TURRET_PLAIN, TURRET_PLAIN_MAX, TURRET_SPEC_LEVEL } from '../game/config/turrets'
 import { t, useT } from '../i18n'
@@ -85,7 +86,7 @@ const BRANCH_TITLES: Record<TreeBranch, string> = {
 }
 
 /** Statistiques de base du joueur et leur unité (clé de traduction), pour afficher « actuel → prochain rang ». */
-const BASE_VALUES: Record<Exclude<PerkId, 'overclock' | 'precision' | 'turrets' | 'fireBullets' | 'spikes'>, { base: number; unit: string; digits: number }> = {
+const BASE_VALUES: Record<Exclude<PerkId, 'overclock' | 'precision' | 'turrets' | 'fireBullets' | 'spikes' | 'frostWave' | 'repairKit' | 'flare'>, { base: number; unit: string; digits: number }> = {
   speed: { base: PLAYER.speed, unit: 'unit.pxs', digits: 0 },
   fireRate: { base: PLAYER.fireRate, unit: 'unit.shots', digits: 1 },
   range: { base: PLAYER.range, unit: 'unit.px', digits: 0 },
@@ -295,13 +296,10 @@ function PerkDetail({ def, index }: { def: PerkDef; index: number }): React.JSX.
   } else if (def.id === 'spikes') {
     show = (r) => t('perk.spikesN', { n: SPIKE_LIMIT.base + r * SPIKE_LIMIT.perRank })
     gain = show(max)
-  } else if (def.id === 'fireBullets') {
-    const stats = (r: number): string => {
-      const a = ABILITY_CONFIG.fireBullets.ranks[Math.min(ABILITY_CONFIG.fireBullets.ranks.length, r) - 1]
-      return t('ability.line', { d: a.duration, c: a.cooldown, b: a.burnDps })
-    }
-    show = (r) => (r === 0 ? t('perk.locked') : stats(r))
-    gain = stats(max)
+  } else if (def.id === 'fireBullets' || def.id === 'frostWave' || def.id === 'repairKit' || def.id === 'flare') {
+    const id = def.id
+    show = (r) => (r === 0 ? t('perk.locked') : abilityLine(id, r))
+    gain = abilityLine(id, max)
   } else if (def.id === 'overclock') {
     show = (r) => (r === 0 ? t('perk.none') : `× ${OVERCLOCK_LEVELS[r - 1].toFixed(1)}`)
     gain = t('perk.overclockGain', { max: OVERCLOCK_LEVELS[max - 1].toFixed(1), n: Math.round((OVERCLOCK_LEVELS[max - 1] - 1) * 100) })

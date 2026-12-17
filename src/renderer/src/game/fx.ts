@@ -82,6 +82,35 @@ export function ring(state: GameState, x: number, y: number, color: string, maxR
   state.rings.push({ x, y, maxR, life: 0.45, maxLife: 0.45, color })
 }
 
+const MAX_BLASTS = 24
+
+/**
+ * Explosion : boule de feu (dessinée par render.ts), éclats, étincelles, braises, fumée et trace noire au sol.
+ * `r` : rayon de la boule de feu en px.
+ */
+export function blast(state: GameState, x: number, y: number, r: number): void {
+  log(state, ['x', Math.round(x), Math.round(y), Math.round(r)])
+  if (state.blasts.length >= MAX_BLASTS) state.blasts.shift()
+  const life = 0.55 + r / 120
+  state.blasts.push({ x, y, r, life, maxLife: life, seed: Math.random() * 1000 })
+  // Particules locales (pas de log : la boule de feu les recrée chez l'invité)
+  const n = Math.round(4 + r / 5)
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2
+    const s = r * (4 + Math.random() * 6)
+    const l = 0.25 + Math.random() * 0.35
+    spawn(state, { x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: l, maxLife: l, size: 1.4 + Math.random() * 1.4, color: Math.random() < 0.5 ? '#fff3c4' : '#ffab40', shape: SHAPE_SPARK })
+  }
+  for (let i = 0; i < Math.round(n / 2); i++) {
+    const a = Math.random() * Math.PI * 2
+    const s = r * (1 + Math.random() * 2)
+    const l = 0.8 + Math.random() * 0.6
+    spawn(state, { x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: l, maxLife: l, size: r * (0.5 + Math.random() * 0.5), color: '#4e4038', shape: SHAPE_SMOKE })
+  }
+  if (state.decals.length >= GFX.decals) state.decals.shift()
+  state.decals.push({ x, y, size: r * 0.9, life: 6, maxLife: 6, color: '#120c08', seed: Math.random() * 1000 })
+}
+
 /** Tache au sol (sang, gelée...). */
 export function decal(state: GameState, x: number, y: number, color: string, size: number): void {
   log(state, ['d', Math.round(x), Math.round(y), color, Math.round(size)])
@@ -199,6 +228,14 @@ export function updateFx(state: GameState, dt: number): void {
     state.rings[w++] = r
   }
   state.rings.length = w
+
+  w = 0
+  for (const b of state.blasts) {
+    b.life -= dt
+    if (b.life <= 0) continue
+    state.blasts[w++] = b
+  }
+  state.blasts.length = w
 
   w = 0
   for (const d of state.decals) {

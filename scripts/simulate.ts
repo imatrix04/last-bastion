@@ -364,6 +364,73 @@ function checkUnlocks(): boolean {
     ok = report('Capacité non débloquée refusée', sanitizeAbilities(['fireBullets'], emptyPerks()).length === 0 && sanitizeAbilities([0, 0, 0], lo.perks).length === 1) && ok
   }
 
+  // Choc thermique : balle enflammée sur monstre gelé
+  {
+    const lo = loadout(0)
+    lo.perks[PERK_INDEX.fireBullets] = lo.perks[PERK_INDEX.frostWave] = 1
+    lo.abilities = ['fireBullets', 'frostWave']
+    const st = createState(1, [lo])
+    const p = st.players[0]
+    p.x = 400
+    p.y = 200
+    st.phase = 'combat'
+    st.spawnQueue = ['grunt']
+    st.gateTimers = st.gates.map(() => 9999)
+    const grunt = createEnemy(st, 'grunt', 480, 200)
+    grunt.hp = grunt.maxHp = 5000
+    st.enemies.push(grunt)
+    step(st, STEP, { isDown: () => false, wasPressed: (c) => CONTROLS[0].abilities.slice(0, 2).includes(c) })
+    let shocks = 0
+    for (let i = 0; i < 90; i++) {
+      const frozen = (grunt.chillT ?? 0) > 0
+      step(st, STEP, { isDown: () => false, wasPressed: () => false })
+      if (frozen && grunt.chillT === 0) shocks++
+    }
+    ok = report('Choc thermique : un seul, et le monstre dégèle', shocks === 1 && grunt.burnT > 0) && ok
+  }
+
+  // Onde de givre, kit de réparation, fusée éclairante
+  {
+    const press = (i: number): InputLike => ({ isDown: () => false, wasPressed: (c) => c === CONTROLS[0].abilities[i] })
+    const noKeys: InputLike = { isDown: () => false, wasPressed: () => false }
+    const lo = loadout(0)
+    for (const id of ['frostWave', 'repairKit', 'flare'] as const) lo.perks[PERK_INDEX[id]] = 1
+    lo.abilities = ['frostWave', 'repairKit', 'flare']
+    const st = createState(1, [lo])
+    const p = st.players[0]
+    p.x = 400
+    p.y = 200
+    st.phase = 'combat'
+    st.spawnQueue = ['grunt']
+    st.gateTimers = st.gates.map(() => 9999)
+
+    const grunt = createEnemy(st, 'grunt', 480, 200)
+    grunt.hp = grunt.maxHp = 5000
+    st.enemies.push(grunt)
+    step(st, STEP, press(0))
+    ok = report('Onde de givre : le monstre proche est ralenti', (grunt.chillT ?? 0) > 3 && grunt.chillSlow === 0.5) && ok
+
+    const wall = placeBuilding(st, 'barricade', 10, 7)
+    wall.hp = wall.maxHp * 0.2
+    wall.web = 5
+    step(st, STEP, press(1))
+    ok = report('Kit de réparation : PV rendus et toile retirée', Math.abs(wall.hp - wall.maxHp * 0.6) < 1 && wall.web === 0 && p.abilityCd[1] > 0) && ok
+    p.abilityCd[1] = p.abilityOn[1] = 0
+    wall.hp = wall.maxHp
+    step(st, STEP, press(1))
+    ok = report('Kit de réparation : rien à réparer, pas de recharge', p.abilityCd[1] === 0) && ok
+
+    p.dirX = 1
+    p.dirY = 0
+    step(st, STEP, press(2))
+    grunt.x = st.flares[0]?.x ?? 0
+    grunt.y = st.flares[0]?.y ?? 0
+    step(st, STEP, noKeys)
+    ok = report('Fusée éclairante : posée devant, le monstre éclairé est marqué', st.flares.length === 1 && grunt.mark === 0.1) && ok
+    for (let i = 0; i < 60 * 9; i++) step(st, STEP, noKeys)
+    ok = report('Fusée éclairante : elle s’éteint', st.flares.length === 0) && ok
+  }
+
   // Or séparé : chaque joueur dépense le sien, les gains sont partagés, on n'améliore que ce qui nous appartient
   {
     const input = (down: string[]): InputLike => ({ isDown: () => false, wasPressed: (c) => down.includes(c) })

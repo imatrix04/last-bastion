@@ -1,4 +1,5 @@
-import { ABILITY_CONFIG, ABILITY_SLOTS } from '../game/config/config'
+import { abilityLine } from '../game/abilities'
+import { ABILITY_SLOTS } from '../game/config/config'
 import { OVERCLOCK_LEVELS } from '../game/config/constants'
 import { CONTROLS } from '../game/config/controls'
 import { PERKS, PERK_INDEX, abilityRank, type AbilityId, type PerkDef } from '../game/config/progress'
@@ -6,13 +7,6 @@ import { t, useT } from '../i18n'
 import { useStore } from '../store'
 import { useKeyLabels } from '../useKeyLabels'
 import { IconBack, PERK_ICONS } from './icons'
-
-/** Ce que fait une capacité active à un rang donné. */
-function abilityLine(id: AbilityId, rank: number): string {
-  const ranks = ABILITY_CONFIG[id].ranks
-  const a = ranks[Math.min(ranks.length, Math.max(1, rank)) - 1]
-  return t('ability.line', { d: a.duration, c: a.cooldown, b: a.burnDps })
-}
 
 const ACTIVES: readonly PerkDef[] = PERKS.filter((p) => p.group === 'ability')
 const PASSIVES: readonly PerkDef[] = PERKS.filter((p) => p.group === 'passive')

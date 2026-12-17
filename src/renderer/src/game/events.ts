@@ -42,9 +42,14 @@ export function playerSight(state: GameState): number {
  */
 export function turretSees(state: GameState, cx: number, cy: number, e: Enemy): boolean {
   const s = sight(state)
-  if (!s) return true
+  if (!s || litByFlare(state, e)) return true
   if (Math.hypot(e.x - cx, e.y - cy) <= s.turret + e.radius) return true
   return state.players.some((p) => Math.hypot(e.x - p.x, e.y - p.y) <= s.player + e.radius)
+}
+
+/** Le monstre est dans la lumière d'une fusée éclairante. */
+export function litByFlare(state: GameState, e: Enemy): boolean {
+  return state.flares.some((f) => Math.hypot(e.x - f.x, e.y - f.y) <= f.r * 0.85 + e.radius)
 }
 
 export interface Light {
@@ -58,6 +63,7 @@ export function lightSources(state: GameState): Light[] {
   const s = sight(state) ?? EVENTS.list.fog.sight
   const out: Light[] = [{ x: (BASE.col + BASE.cols / 2) * TILE, y: (BASE.row + BASE.rows / 2) * TILE, r: s.base }]
   for (const p of state.players) out.push({ x: p.x, y: p.y, r: s.player })
+  for (const f of state.flares) out.push({ x: f.x, y: f.y, r: f.r })
   for (const b of state.grid) if (b && b.kind === 'turret') out.push({ x: (b.col + 0.5) * TILE, y: (b.row + 0.5) * TILE, r: s.turret })
   return out
 }

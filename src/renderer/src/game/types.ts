@@ -27,6 +27,8 @@ export interface Player {
   abilities: AbilityId[]
   /** Par emplacement de capacité : secondes d'effet restantes. */
   abilityOn: number[]
+  /** Balles enflammées en cours (halo de feu). */
+  onFire?: boolean
   /** Par emplacement de capacité : secondes de recharge restantes. */
   abilityCd: number[]
   /** Apparence : couleur libre et skin. */
@@ -78,6 +80,11 @@ export interface Enemy {
   /** Brûlure : secondes restantes (0 = ne brûle pas) et dégâts par seconde. */
   burnT: number
   burnDps: number
+  /** Onde de givre : secondes de ralentissement restantes, et sa force. */
+  chillT?: number
+  chillSlow?: number
+  /** Dégâts subis en plus (fusée éclairante), recalculé à chaque pas. */
+  mark?: number
   /** Sauteur : secondes restantes du bond en cours (0 = au sol), durée totale, départ et arrivée (px). */
   jump: number
   jumpDur: number
@@ -156,6 +163,17 @@ export interface Ring {
   color: string
 }
 
+/** Explosion : boule de feu qui gonfle puis tourne en fumée. */
+export interface Blast {
+  x: number
+  y: number
+  /** Rayon de la boule de feu (px). */
+  r: number
+  life: number
+  maxLife: number
+  seed: number
+}
+
 /** Tache au sol qui s'estompe lentement. */
 export interface Decal {
   x: number
@@ -208,6 +226,8 @@ export type FxEvent =
   | ['m', number, number, number, number]
   | ['d', number, number, string, number]
   | ['w', number, number, number, number, number]
+  /** Explosion (boule de feu) ['x', x, y, rayon]. */
+  | ['x', number, number, number]
   /** Son : 1 impact d'un canon explosif · 2 pose d'un mur · 3 amélioration · 4 réparation · 5 pose d'une tourelle · 6 pose de pieux · 7 mort d'une créature ; suivi de la position (x, y) du son. */
   | ['s', number, number, number]
 
@@ -243,6 +263,15 @@ export interface HudState {
 }
 
 /** Une capacité active telle que l'affiche la barre du joueur. */
+export interface Flare {
+  x: number
+  y: number
+  t: number
+  dur: number
+  r: number
+  vuln: number
+}
+
 export interface AbilityHud {
   id: AbilityId
   /** Secondes d'effet restantes / durée totale. */
@@ -270,7 +299,10 @@ export interface GameState {
   bullets: Bullet[]
   particles: Particle[]
   rings: Ring[]
+  blasts: Blast[]
   webs: Web[]
+  /** Fusées éclairantes au sol : `t` secondes restantes sur `dur`, rayon `r`. */
+  flares: Flare[]
   decals: Decal[]
   texts: FloatText[]
   /** Une entrée par case (COLS * ROWS). */

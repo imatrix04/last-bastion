@@ -5,12 +5,18 @@ import { rich } from '../i18n/rich'
 import { BUILD_ORDER, BUILDS } from '../game/config/constants'
 import { CONTROLS, FOLD_HUD, SKIP_WAVE } from '../game/config/controls'
 import type { AbilityHud } from '../game/types'
+import { Coin } from './Coin'
+import { HudIcon } from './HudIcons'
 import { PERK_ICONS } from './icons'
 import { useStore } from '../store'
 import { useKeyLabels } from '../useKeyLabels'
 
-const ABILITY_NAMES = { fireBullets: 'perk.fireBullets.name' } as const
-const GLYPHS = { barricade: '▤', turret: '◉', spikes: '▲' } as const
+const ABILITY_NAMES = {
+  fireBullets: 'perk.fireBullets.name',
+  frostWave: 'perk.frostWave.name',
+  repairKit: 'perk.repairKit.name',
+  flare: 'perk.flare.name'
+} as const
 
 /** Or affiché : le nombre glisse vers sa nouvelle valeur, la pièce brille à chaque gain, un « +N » s'envole (rouge « −N » à la dépense). */
 function GoldChip({ gold, tag, color }: { gold: number; tag?: string; color?: string }): React.JSX.Element {
@@ -52,7 +58,7 @@ function GoldChip({ gold, tag, color }: { gold: number; tag?: string; color?: st
   return (
     <div className={`chip gold${flash ? ` ${flash}` : ''}${tag ? ' tagged' : ''}`} style={color ? ({ '--pc': color } as CSSProperties) : undefined}>
       {tag && <span className="gold-tag">{tag}</span>}
-      <span className="coin" />
+      <Coin />
       <b>{Math.round(shown)}</b>
       <span className="muted">{t('hud.gold')}</span>
       {pops.map((p) => (
@@ -124,9 +130,7 @@ export function Hud(): React.JSX.Element {
             />
           ))}
           <div className="chip kills">
-            <span className="skull" aria-hidden>
-              ☠
-            </span>
+            <HudIcon name="skull" />
             <b>{hud.kills}</b>
             <span className="muted">{t('hud.kills')}</span>
           </div>
@@ -148,6 +152,7 @@ export function Hud(): React.JSX.Element {
         </div>
 
         <div className="chip base">
+          <HudIcon name="crystal" />
           <span className="muted">{t('hud.base')}</span>
           <div className="bar">
             <div className="fill" style={{ width: `${ratio * 100}%`, background: barColor }} />
@@ -163,15 +168,69 @@ export function Hud(): React.JSX.Element {
       )}
       {mode === 'client' && hud.ping > 0 && <div className={`chip net-status ${hud.ping < 120 ? 'on' : 'off'}`}>{t('hud.latency', { n: hud.ping })}</div>}
 
-      <div className="hud-bottom">
-        {mode === 'local' ? (
-          Array.from({ length: playerCount }, (_, i) => (
-            <BuildBar key={i} index={i} keyIndex={i} selected={hud.selected[i] ?? 0} gold={hud.golds[i] ?? 0} color={hud.colors[i] ?? DEFAULT_COLORS[i]} abilities={hud.abilities[i] ?? []} folded={folded} onFold={toggleFold} />
-          ))
-        ) : (
-          <BuildBar index={myIndex} keyIndex={0} selected={hud.selected[myIndex] ?? 0} gold={hud.golds[myIndex] ?? 0} color={hud.colors[myIndex] ?? DEFAULT_COLORS[myIndex]} abilities={hud.abilities[myIndex] ?? []} folded={folded} onFold={toggleFold} />
-        )}
+      <div className="hud-foot">
+        <AbilityDock
+          stacked={mode === 'local' && playerCount > 1}
+          players={(mode === 'local' ? Array.from({ length: playerCount }, (_, i) => i) : [myIndex]).map((i) => ({
+            index: i,
+            keyIndex: mode === 'local' ? i : 0,
+            color: hud.colors[i] ?? DEFAULT_COLORS[i],
+            abilities: hud.abilities[i] ?? []
+          }))}
+        />
+        <div className="hud-bottom">
+          {mode === 'local' ? (
+            Array.from({ length: playerCount }, (_, i) => (
+              <BuildBar key={i} index={i} keyIndex={i} selected={hud.selected[i] ?? 0} gold={hud.golds[i] ?? 0} color={hud.colors[i] ?? DEFAULT_COLORS[i]} folded={folded} onFold={toggleFold} />
+            ))
+          ) : (
+            <BuildBar index={myIndex} keyIndex={0} selected={hud.selected[myIndex] ?? 0} gold={hud.golds[myIndex] ?? 0} color={hud.colors[myIndex] ?? DEFAULT_COLORS[myIndex]} folded={folded} onFold={toggleFold} />
+          )}
+        </div>
       </div>
+    </div>
+  )
+}
+
+/** Capacités actives, en bas à droite, détachées de la barre de construction (elles restent visibles quand elle est repliée).
+    `stacked` : en coop sur le même clavier, la barre du joueur 2 occupe le coin ; les capacités passent au-dessus. */
+function AbilityDock({
+  players,
+  stacked
+}: {
+  players: { index: number; keyIndex: number; color: string; abilities: AbilityHud[] }[]
+  stacked: boolean
+}): React.JSX.Element {
+  const t = useT()
+  const label = useKeyLabels()
+  return (
+    <div className={`ability-dock${stacked ? ' stacked' : ''}`}>
+      {players
+        .filter((p) => p.abilities.length > 0)
+        .map((p) => (
+          <div key={p.index} className="abilities" style={{ '--pc': p.color } as CSSProperties}>
+            {players.length > 1 && <span className="who">{t('player.short', { n: p.index + 1 })}</span>}
+            {p.abilities.map((a, i) => {
+              const Icon = PERK_ICONS[a.id]
+              const active = a.on > 0
+              const ready = !active && a.cd <= 0
+              // Pendant l'effet la jauge se vide (durée restante) ; ensuite elle se remplit jusqu'à la recharge complète.
+              const fill = active ? a.on / a.onMax : a.cdMax > 0 ? 1 - a.cd / a.cdMax : 1
+              return (
+                <div key={a.id} className={`ability ${a.id}${active ? ' active' : ready ? ' ready' : ''}`} title={t(ABILITY_NAMES[a.id])}>
+                  <span className="num">
+                    <kbd>{label(CONTROLS[p.keyIndex].abilities[i])}</kbd>
+                  </span>
+                  <Icon className="ability-ico" />
+                  <span className="ability-bar">
+                    <i style={{ width: `${Math.max(0, Math.min(1, fill)) * 100}%` }} />
+                  </span>
+                  <span className="ability-time">{active ? `${Math.ceil(a.on)} s` : ready ? t('hud.ready') : `${Math.ceil(a.cd)} s`}</span>
+                </div>
+              )
+            })}
+          </div>
+        ))}
     </div>
   )
 }
@@ -183,7 +242,6 @@ function BuildBar({
   selected,
   gold,
   color,
-  abilities,
   folded,
   onFold
 }: {
@@ -192,7 +250,6 @@ function BuildBar({
   selected: number
   gold: number
   color: string
-  abilities: AbilityHud[]
   folded: boolean
   onFold: () => void
 }): React.JSX.Element {
@@ -200,72 +257,64 @@ function BuildBar({
   const label = useKeyLabels()
   const c = CONTROLS[keyIndex]
 
+  // Effets (balayage, éclat) joués seulement quand on ouvre ou ferme, pas à l'affichage de la partie.
+  const [toggles, setToggles] = useState(0)
+  const wasFolded = useRef(folded)
+  useEffect(() => {
+    if (wasFolded.current === folded) return
+    wasFolded.current = folded
+    setToggles((n) => n + 1)
+  }, [folded])
+  const fx = toggles === 0 ? '' : folded ? ' closing' : ' opening'
+
   return (
-    <div className={`buildbar${folded ? ' folded' : ''}`} style={{ '--pc': color } as CSSProperties}>
+    <div className={`buildbar${folded ? ' folded' : ''}${fx}`} style={{ '--pc': color } as CSSProperties}>
+      {toggles > 0 && <span key={toggles} className="bb-fx" aria-hidden="true" />}
       <div className="head">
         <div className="who">{t('player.short', { n: index + 1 })}</div>
-        {folded && (
-          <span className="current">
-            <span className={`glyph ${BUILD_ORDER[selected]}`}>{GLYPHS[BUILD_ORDER[selected]]}</span>
-            {t(BUILDS[BUILD_ORDER[selected]].nameKey)}
-          </span>
-        )}
+        <span className="current" aria-hidden={!folded}>
+          <HudIcon name={BUILD_ORDER[selected]} />
+          {t(BUILDS[BUILD_ORDER[selected]].nameKey)}
+        </span>
         <button
           className="fold"
           title={t(folded ? 'hud.unfold' : 'hud.fold')}
           onMouseDown={(e) => e.preventDefault()}
           onClick={onFold}
         >
-          {folded ? '▲' : '▼'} <kbd>{label(FOLD_HUD)}</kbd>
+          <span className="chevron">▼</span> <kbd>{label(FOLD_HUD)}</kbd>
         </button>
       </div>
-      {!folded && <div className="slots">
-        {BUILD_ORDER.map((kind, i) => {
-          const def = BUILDS[kind]
-          const cls = ['slot', i === selected ? 'on' : '', gold < def.cost ? 'poor' : ''].join(' ')
-          return (
-            <div key={kind} className={cls}>
-              <span className="num">{i + 1}</span>
-              <span className={`glyph ${kind}`}>{GLYPHS[kind]}</span>
-              <span className="name">{t(def.nameKey)}</span>
-              <span className="cost">{def.cost}</span>
-            </div>
-          )
-        })}
-      </div>}
-      {!folded && abilities.length > 0 && (
-        <div className="abilities">
-          {abilities.map((a, i) => {
-            const Icon = PERK_ICONS[a.id]
-            const active = a.on > 0
-            const ready = !active && a.cd <= 0
-            // Pendant l'effet la jauge se vide (durée restante) ; ensuite elle se remplit jusqu'à la recharge complète.
-            const fill = active ? a.on / a.onMax : a.cdMax > 0 ? 1 - a.cd / a.cdMax : 1
+      {/* Toujours monté : sa taille s'anime entre 0 et « auto » au repli. */}
+      <div className="bb-body" inert={folded}>
+        <div className="slots">
+          {BUILD_ORDER.map((kind, i) => {
+            const def = BUILDS[kind]
+            const cls = ['slot', i === selected ? 'on' : '', gold < def.cost ? 'poor' : ''].join(' ')
             return (
-              <div key={a.id} className={`ability${active ? ' active' : ready ? ' ready' : ''}`} title={t(ABILITY_NAMES[a.id])}>
-                <span className="num">
-                  <kbd>{label(c.abilities[i])}</kbd>
+              <div key={kind} className={cls} style={{ '--i': i } as CSSProperties}>
+                <span className="num">{i + 1}</span>
+                <HudIcon name={kind} className="glyph" />
+                <span className="name">{t(def.nameKey)}</span>
+                <span className="cost">
+                  <Coin />
+                  {def.cost}
                 </span>
-                <Icon className="ability-ico" />
-                <span className="ability-bar">
-                  <i style={{ width: `${Math.max(0, Math.min(1, fill)) * 100}%` }} />
-                </span>
-                <span className="ability-time">{active ? `${Math.ceil(a.on)} s` : ready ? t('hud.ready') : `${Math.ceil(a.cd)} s`}</span>
               </div>
             )
           })}
         </div>
-      )}
-      {!folded && <div className="keys">
-        {rich('hud.keys', {
-          prev: <kbd>{label(c.prev)}</kbd>,
-          next: <kbd>{label(c.next)}</kbd>,
-          place: <kbd>{label(c.place)}</kbd>,
-          upgrade: <kbd>{label(c.upgrade)}</kbd>,
-          remove: <kbd>{label(c.remove)}</kbd>,
-          target: <kbd>{label(c.target)}</kbd>
-        })}
-      </div>}
+        <div className="keys">
+          {rich('hud.keys', {
+            prev: <kbd>{label(c.prev)}</kbd>,
+            next: <kbd>{label(c.next)}</kbd>,
+            place: <kbd>{label(c.place)}</kbd>,
+            upgrade: <kbd>{label(c.upgrade)}</kbd>,
+            remove: <kbd>{label(c.remove)}</kbd>,
+            target: <kbd>{label(c.target)}</kbd>
+          })}
+        </div>
+      </div>
     </div>
   )
 }

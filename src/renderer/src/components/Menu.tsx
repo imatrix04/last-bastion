@@ -9,6 +9,8 @@ import { session } from '../net'
 import { loadAddress, useStore } from '../store'
 import { useKeyLabels } from '../useKeyLabels'
 import { AvatarCanvas } from './AvatarCanvas'
+import { Backdrop } from './Backdrop'
+import { HudIcon } from './HudIcons'
 import logo from '../assets/logo.png'
 
 export function Menu(): React.JSX.Element {
@@ -57,6 +59,7 @@ export function Menu(): React.JSX.Element {
 
   return (
     <div className="screen home">
+      <Backdrop />
       <section className="home-rail">
         <header className="brand">
           <img className="brand-mark" src={logo} alt="" />
@@ -70,18 +73,18 @@ export function Menu(): React.JSX.Element {
 
         <nav className="menu-list" aria-label={t('menu.navLabel')}>
           <button className={`mi primary${pick === 1 ? ' open' : ''}`} onClick={() => launch(1)} aria-expanded={DEV_ENABLED ? pick === 1 : undefined}>
-            <span className="mi-n">01</span>
+            <HudIcon name="solo" className="mi-ico" />
             <span className="mi-label">{t('menu.solo')}</span>
           </button>
           {pick === 1 && modeBox(1)}
           <button className={`mi${pick === 2 ? ' open' : ''}`} onClick={() => launch(2)} aria-expanded={DEV_ENABLED ? pick === 2 : undefined}>
-            <span className="mi-n">02</span>
+            <HudIcon name="coop" className="mi-ico" />
             <span className="mi-label">{t('menu.coop')}</span>
           </button>
           {pick === 2 && modeBox(2)}
           {session.available && (
             <button className={`mi${online ? ' open' : ''}`} onClick={() => setOnline((o) => !o)} aria-expanded={online}>
-              <span className="mi-n">03</span>
+              <HudIcon name="online" className="mi-ico" />
               <span className="mi-label">{t('menu.online')}</span>
               <span className="mi-meta">{online ? '−' : '+'}</span>
             </button>
@@ -115,29 +118,29 @@ export function Menu(): React.JSX.Element {
 
           <div className="mi-sep" />
           <button className="mi" onClick={openSkills}>
-            <span className="mi-n">04</span>
+            <HudIcon name="skills" className="mi-ico" />
             <span className="mi-label">{t('menu.skills')}</span>
             <span className="mi-meta amber">
               {progress.points} {t('common.pts')}
             </span>
           </button>
           <button className="mi" onClick={openArsenal}>
-            <span className="mi-n">05</span>
+            <HudIcon name="arsenal" className="mi-ico" />
             <span className="mi-label">{t('menu.arsenal')}</span>
             <span className="mi-meta">
               {progress.abilities.length} / {ABILITY_SLOTS}
             </span>
           </button>
           <button className="mi" onClick={openShop}>
-            <span className="mi-n">06</span>
+            <HudIcon name="shop" className="mi-ico" />
             <span className="mi-label">{t('menu.shop')}</span>
           </button>
           <button className="mi" onClick={() => setSheet(true)}>
-            <span className="mi-n">07</span>
+            <HudIcon name="controls" className="mi-ico" />
             <span className="mi-label">{t('menu.controls')}</span>
           </button>
           <button className="mi" onClick={openSettings}>
-            <span className="mi-n">08</span>
+            <HudIcon name="settings" className="mi-ico" />
             <span className="mi-label">{t('menu.settings')}</span>
           </button>
         </nav>
@@ -157,6 +160,16 @@ export function Menu(): React.JSX.Element {
 
       <aside className="home-hero">
         <div className="hero-frame">
+          <HudIcon name="crystal" className="hero-crystal left" />
+          <HudIcon name="crystal" className="hero-crystal right" />
+          <svg className="hero-pedestal" viewBox="0 0 200 60" aria-hidden="true">
+            <polygon points="100,4 186,22 100,26" fill="#3f6b57" />
+            <polygon points="100,4 14,22 100,26" fill="#56876f" />
+            <polygon points="14,22 100,26 100,40" fill="#4a7862" />
+            <polygon points="186,22 100,26 100,40" fill="#355a49" />
+            <polygon points="14,22 100,40 100,58 30,40" fill="#284438" />
+            <polygon points="186,22 100,40 100,58 170,40" fill="#1b3028" />
+          </svg>
           <AvatarCanvas look={look} scale={6} className="hero-canvas" />
         </div>
         <dl className="hero-meta">

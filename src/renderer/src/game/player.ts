@@ -315,43 +315,68 @@ function paintAvatar(ctx: CanvasRenderingContext2D, look: Look, r: number, pose:
   const { aim, t, moving } = pose
   const bob = moving ? 1 + 0.045 * Math.sin(t * 15) : 1 + 0.012 * Math.sin(t * 2.4)
 
-  // Halo
+  // Halo : deux couches (large et diffuse, serrée et plus vive)
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
-  drawGlow(ctx, 0, 0, r * (moving ? 3.1 : 2.6), color, 0.2 + 0.07 * Math.sin(t * 3))
+  drawGlow(ctx, 0, 0, r * (moving ? 3.1 : 2.6), color, 0.16 + 0.06 * Math.sin(t * 3))
+  drawGlow(ctx, 0, 0, r * 1.6, shade(color, 0.3), 0.14)
   ctx.restore()
 
-  // Anneau segmenté qui tourne
+  // Anneau segmenté qui tourne : trait lumineux doublé d'une lueur, pointes claires
   ctx.save()
   ctx.rotate(t * (moving ? 2.4 : 0.9))
-  ctx.strokeStyle = rgba(color, 0.55)
-  ctx.lineWidth = 1.5
   ctx.lineCap = 'round'
   for (let i = 0; i < 3; i++) {
     const a = (i * TAU) / 3
+    ctx.strokeStyle = rgba(color, 0.18)
+    ctx.lineWidth = 4
     ctx.beginPath()
     ctx.arc(0, 0, r * 1.5, a, a + 0.9)
     ctx.stroke()
+    ctx.strokeStyle = rgba(shade(color, 0.35), 0.75)
+    ctx.lineWidth = 1.5
+    ctx.stroke()
+    ctx.fillStyle = rgba(shade(color, 0.85), 0.9)
+    ctx.beginPath()
+    ctx.arc(Math.cos(a + 0.9) * r * 1.5, Math.sin(a + 0.9) * r * 1.5, 1.1, 0, TAU)
+    ctx.fill()
   }
   ctx.restore()
 
-  // Arme : tube sombre rayé de la couleur du joueur, bouche lumineuse (ou canon en or animé)
+  // Arme : tube métallique ombré, rayé de la couleur du joueur, bouche lumineuse (ou canon en or animé)
   ctx.save()
   ctx.rotate(aim)
   if (look.weapon === 'gold') {
     drawGoldBarrel(ctx, r, t)
   } else {
-    ctx.fillStyle = '#18242b'
-    ctx.strokeStyle = '#091218'
+    const metal = ctx.createLinearGradient(0, -r * 0.27, 0, r * 0.27)
+    metal.addColorStop(0, '#465863')
+    metal.addColorStop(0.3, '#24343d')
+    metal.addColorStop(0.75, '#121c22')
+    metal.addColorStop(1, '#070d11')
+    ctx.fillStyle = metal
+    ctx.strokeStyle = '#05090c'
     ctx.lineWidth = 1.4
     ctx.beginPath()
     ctx.roundRect(r * 0.4, -r * 0.27, r * 1.35, r * 0.54, r * 0.12)
     ctx.fill()
     ctx.stroke()
-    ctx.fillStyle = color
+    // Reflet le long du tube
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)'
+    ctx.fillRect(r * 0.5, -r * 0.2, r * 1.15, r * 0.07)
+    // Bague colorée, ombrée
+    const band = ctx.createLinearGradient(0, -r * 0.27, 0, r * 0.27)
+    band.addColorStop(0, shade(color, 0.5))
+    band.addColorStop(1, shade(color, -0.35))
+    ctx.fillStyle = band
     ctx.fillRect(r * 0.72, -r * 0.27, r * 0.16, r * 0.54)
+    // Bouche lumineuse
     ctx.fillStyle = shade(color, 0.7)
     ctx.fillRect(r * 1.62, -r * 0.2, r * 0.18, r * 0.4)
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    drawGlow(ctx, r * 1.75, 0, r * 0.45, color, 0.35)
+    ctx.restore()
   }
   ctx.restore()
 
@@ -361,10 +386,11 @@ function paintAvatar(ctx: CanvasRenderingContext2D, look: Look, r: number, pose:
   // Corps
   ctx.save()
   ctx.scale(1, bob)
-  const body = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r * 1.08)
-  body.addColorStop(0, shade(color, 0.6))
-  body.addColorStop(0.45, color)
-  body.addColorStop(1, shade(color, -0.5))
+  const body = ctx.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.05, 0, 0, r * 1.05)
+  body.addColorStop(0, shade(color, 0.7))
+  body.addColorStop(0.35, shade(color, 0.15))
+  body.addColorStop(0.75, color)
+  body.addColorStop(1, shade(color, -0.55))
   ctx.fillStyle = body
   ctx.strokeStyle = '#0a141b'
   ctx.lineWidth = 2.6
@@ -372,29 +398,51 @@ function paintAvatar(ctx: CanvasRenderingContext2D, look: Look, r: number, pose:
   ctx.arc(0, 0, r, 0, TAU)
   ctx.fill()
   ctx.stroke()
-  // Liseré de lumière en haut à gauche, ombre propre en bas à droite
+  // Ombre interne en bas à droite (volume)
+  const occl = ctx.createRadialGradient(r * 0.25, r * 0.3, r * 0.4, r * 0.1, r * 0.1, r * 1.1)
+  occl.addColorStop(0, 'rgba(0, 0, 0, 0)')
+  occl.addColorStop(1, 'rgba(0, 0, 0, 0.3)')
+  ctx.fillStyle = occl
+  ctx.beginPath()
+  ctx.arc(0, 0, r - 1.3, 0, TAU)
+  ctx.fill()
+  // Liseré de lumière en haut à gauche, contre-jour coloré en bas à droite
+  ctx.lineCap = 'round'
   ctx.lineWidth = 1.5
-  ctx.strokeStyle = rgba(shade(color, 0.8), 0.85)
+  ctx.strokeStyle = rgba(shade(color, 0.85), 0.85)
   ctx.beginPath()
   ctx.arc(0, 0, r * 0.86, Math.PI * 1.02, Math.PI * 1.62)
   ctx.stroke()
-  ctx.strokeStyle = 'rgba(0, 0, 0, 0.28)'
+  ctx.lineWidth = 1.2
+  ctx.strokeStyle = rgba(shade(color, 0.4), 0.55)
   ctx.beginPath()
-  ctx.arc(0, 0, r * 0.86, Math.PI * 0.05, Math.PI * 0.6)
+  ctx.arc(0, 0, r * 0.88, Math.PI * 0.1, Math.PI * 0.55)
   ctx.stroke()
+  // Reflet spéculaire
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.35)'
+  ctx.beginPath()
+  ctx.ellipse(-r * 0.42, -r * 0.48, r * 0.2, r * 0.11, -0.7, 0, TAU)
+  ctx.fill()
 
   // Visière : elle indique où il regarde
   ctx.save()
   ctx.rotate(aim)
   ctx.fillStyle = '#0b1920'
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)'
+  ctx.lineWidth = 1
   ctx.beginPath()
   ctx.roundRect(r * 0.12, -r * 0.36, r * 0.78, r * 0.72, r * 0.3)
   ctx.fill()
+  ctx.stroke()
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
   drawGlow(ctx, r * 0.52, 0, r * 0.9, shade(color, 0.5), 0.55)
   ctx.restore()
-  ctx.fillStyle = shade(color, 0.75)
+  const eye = ctx.createLinearGradient(0, -r * 0.14, 0, r * 0.14)
+  eye.addColorStop(0, '#ffffff')
+  eye.addColorStop(0.5, shade(color, 0.75))
+  eye.addColorStop(1, shade(color, 0.4))
+  ctx.fillStyle = eye
   ctx.beginPath()
   ctx.roundRect(r * 0.3, -r * 0.14, r * 0.5, r * 0.28, r * 0.14)
   ctx.fill()
@@ -409,13 +457,17 @@ export function drawPlayer(ctx: CanvasRenderingContext2D, p: Player, t: number):
 
   drawTrail(ctx, p.look.trail, pts, r, t, p.look.color)
 
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.32)'
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.16)'
   ctx.beginPath()
-  ctx.ellipse(p.x + 2, p.y + r - 1, r * 0.9, r * 0.38, 0, 0, TAU)
+  ctx.ellipse(p.x + 2, p.y + r - 1, r * 1.05, r * 0.46, 0, 0, TAU)
+  ctx.fill()
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.3)'
+  ctx.beginPath()
+  ctx.ellipse(p.x + 2, p.y + r - 1, r * 0.8, r * 0.32, 0, 0, TAU)
   ctx.fill()
 
-  // Capacité active en cours (pour l'instant la seule : Balles enflammées) : halo de feu qui vacille.
-  if (p.abilityOn.some((on) => on > 0)) {
+  // Balles enflammées en cours : halo de feu qui vacille.
+  if (p.onFire) {
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
     drawGlow(ctx, p.x, p.y, r * (2.4 + 0.25 * Math.sin(t * 14)), '#ff6d00', 0.42)

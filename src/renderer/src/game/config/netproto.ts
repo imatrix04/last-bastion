@@ -7,7 +7,7 @@ import { EVENT_KINDS } from '../events'
 import type { FxEvent, GameState } from '../types'
 
 /** À incrémenter à chaque changement du protocole : l'hôte refuse un client d'une autre version. */
-export const PROTO_VERSION = 19
+export const PROTO_VERSION = 20
 export const NET_PORT = 7777
 /** Fréquence d'envoi de l'état du jeu par l'hôte : un état tous les 2 pas de simulation (60 Hz). */
 export const SNAPSHOT_HZ = 30
@@ -97,12 +97,14 @@ export interface Snap {
   players: number[][]
   /** Apparence de chaque joueur : [couleur « #rrggbb », index du chapeau, index du canon, pseudo] */
   looks: Array<[string, number, number, number, string]>
-  /** [id, type, x, y, pv, pvMax, drapeaux : 1 = flash de dégâts, 2 = attaque en cours, 4 = crache une toile, 8 = en feu, 16 = en plein bond] */
+  /** [id, type, x, y, pv, pvMax, drapeaux : 1 = flash de dégâts, 2 = attaque en cours, 4 = crache une toile, 8 = en feu, 16 = en plein bond, 32 = gelé] */
   enemies: number[][]
   /** [x, y, vx, vy, style] (style : index dans BULLET_STYLES) */
   bullets: number[][]
   /** [type, col, row, pv, niveau, branche, rang d'overclocking 0 à 5, toile restante en dixièmes de seconde] */
   buildings: number[][]
+  /** Fusées éclairantes : [x, y, secondes restantes, durée, rayon] */
+  flares: number[][]
   fx: FxEvent[]
 }
 
@@ -134,8 +136,9 @@ export function encodeSnap(state: GameState): Snap {
       skinIndex(p.look.trail),
       p.look.name
     ]),
-    players: state.players.map((p) => [r1(p.x), r1(p.y), Math.round(p.aim * 100) / 100, p.selected, p.dirX, p.dirY, ...p.abilityOn.flatMap((on, i) => [r1(on), r1(p.abilityCd[i])])]),
-    enemies: state.enemies.map((e) => [e.id, ENEMY_KINDS.indexOf(e.kind), r1(e.x), r1(e.y), Math.ceil(e.hp), e.maxHp, (e.flash > 0 ? 1 : 0) | (e.attacking ? 2 : 0) | (e.cast > 0 ? 4 : 0) | (e.burnT > 0 ? 8 : 0) | (e.jump > 0 ? 16 : 0)]),
+    players: state.players.map((p) => [r1(p.x), r1(p.y), Math.round(p.aim * 100) / 100, p.selected, p.dirX, p.dirY, ...p.abilityOn.flatMap((on, i) => [r1(on), r1(p.abilityCd[i])]), p.onFire ? 1 : 0]),
+    flares: state.flares.map((f) => [Math.round(f.x), Math.round(f.y), r1(f.t), f.dur, f.r]),
+    enemies: state.enemies.map((e) => [e.id, ENEMY_KINDS.indexOf(e.kind), r1(e.x), r1(e.y), Math.ceil(e.hp), e.maxHp, (e.flash > 0 ? 1 : 0) | (e.attacking ? 2 : 0) | (e.cast > 0 ? 4 : 0) | (e.burnT > 0 ? 8 : 0) | (e.jump > 0 ? 16 : 0) | ((e.chillT ?? 0) > 0 ? 32 : 0)]),
     bullets: state.bullets.map((b) => [Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), b.style]),
     buildings,
     fx: state.fxLog ? state.fxLog.slice(0, MAX_FX) : []
@@ -170,6 +173,8 @@ function decodeFx(v: unknown): FxEvent[] {
       out.push(['r', e[1], e[2], e[3].slice(0, 20), clamp(e[4], 0, 300)])
     } else if (e[0] === 'm' && isNum(e[1]) && isNum(e[2]) && isNum(e[3]) && isNum(e[4])) {
       out.push(['m', e[1], e[2], e[3], clamp(Math.round(e[4]), 0, 5)])
+    } else if (e[0] === 'x' && isNum(e[1]) && isNum(e[2]) && isNum(e[3])) {
+      out.push(['x', e[1], e[2], clamp(e[3], 0, 120)])
     } else if (e[0] === 'w' && isNum(e[1]) && isNum(e[2]) && isNum(e[3]) && isNum(e[4])) {
       out.push(['w', e[1], e[2], e[3], e[4], e[5] === 1 ? 1 : 0])
     } else if (e[0] === 's' && isNum(e[1]) && isNum(e[2]) && isNum(e[3])) {
@@ -217,6 +222,7 @@ export function decodeSnap(raw: Record<string, unknown>): Snap | null {
     enemies: rows(raw.enemies, 7, MAX_ENEMIES),
     bullets: rows(raw.bullets, 5, MAX_BULLETS),
     buildings: rows(raw.buildings, 9, MAX_BUILDINGS),
+    flares: rows(raw.flares, 5, 8),
     fx: decodeFx(raw.fx)
   }
 }

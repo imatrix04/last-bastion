@@ -3,7 +3,7 @@ import { BASE, BULLET_STYLES, ENEMIES, HEIGHT, OVERCLOCK_LEVELS, TILE, WIDTH } f
 import { abilityHud } from './abilities'
 import { CONTROLS, type InputLike } from './config/controls'
 import { skinAt } from './config/appearance'
-import { addText, burst, decal, heavyImpact, muzzle, repaired, upgraded, wallBuilt, turretBuilt, spikesBuilt, creatureDied, ring, sounds, updateFx, webShot } from './fx'
+import { addText, blast, burst, decal, heavyImpact, muzzle, repaired, upgraded, wallBuilt, turretBuilt, spikesBuilt, creatureDied, ring, sounds, updateFx, webShot } from './fx'
 import { buildingAt, idx, inBounds } from './grid'
 import { INTERP_DELAY, buildKindAt, enemyKindAt, type Snap } from './config/netproto'
 import { KILL_KINDS } from './config/progress'
@@ -92,6 +92,7 @@ export class ClientView {
     st.shake = Math.max(st.shake, s.shake)
     st.event = s.ev > 0 ? (EVENT_KINDS[s.ev - 1] ?? null) : null
     st.gates = s.gates.map(([x, y]) => ({ x, y }))
+    st.flares = s.flares.map(([x, y, t, dur, r]) => ({ x, y, t, dur, r, vuln: 0 }))
     this.queued = s.queued
     if (s.over === 1) this.gameOver = true
 
@@ -104,6 +105,7 @@ export class ClientView {
         p.abilityOn[k] = s.players[i][6 + 2 * k] ?? 0
         p.abilityCd[k] = s.players[i][7 + 2 * k] ?? 0
       }
+      p.onFire = s.players[i][6 + 2 * p.abilityOn.length] === 1
       const look = s.looks[i]
       if (i !== LOCAL_ID && look && look[0]) p.look = { color: look[0], hat: skinAt(look[1]), weapon: skinAt(look[2]), trail: skinAt(look[3]), name: look[4] }
       if (i === LOCAL_ID) {
@@ -173,6 +175,9 @@ export class ClientView {
           break
         case 'd':
           decal(st, ev[1], ev[2], ev[3], ev[4])
+          break
+        case 'x':
+          blast(st, ev[1], ev[2], ev[3])
           break
         case 'w':
           webShot(st, ev[1], ev[2], ev[3], ev[4], -1, -1, ev[5] === 1)
@@ -352,6 +357,7 @@ export class ClientView {
       e.attacking = (ra[6] & 2) !== 0
       e.cast = (ra[6] & 4) !== 0 ? 0.1 : 0
       e.burnT = (ra[6] & 8) !== 0 ? 1 : 0
+      e.chillT = (ra[6] & 32) !== 0 ? 1 : 0
       // Bond : l'invité ne connaît que l'état « en l'air », affiché à mi-hauteur
       e.jump = (ra[6] & 16) !== 0 ? 0.3 : 0
       e.jumpDur = 0.6

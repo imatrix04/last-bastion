@@ -40,6 +40,14 @@ export function drawSpikes(ctx: CanvasRenderingContext2D, b: Building, active: b
       let h = (level === 1 ? 8 : level === 2 ? 7 : 9) + hRand * 4
       if (active && !broken) h *= 1.15
       if (broken) h *= 0.35
+      // Ombre portée au sol, du côté opposé à la lumière
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.35)'
+      ctx.beginPath()
+      ctx.moveTo(px - 2.5, py + 3)
+      ctx.lineTo(px + h * 0.55, py + h * 0.2 + 3)
+      ctx.lineTo(px + 2.5, py + 3)
+      ctx.closePath()
+      ctx.fill()
       ctx.save()
       ctx.translate(px, py)
       ctx.rotate(lean)
@@ -69,8 +77,21 @@ export function drawSpikes(ctx: CanvasRenderingContext2D, b: Building, active: b
 
 function drawBed(ctx: CanvasRenderingContext2D, x: number, y: number, level: number, rnd: () => number): void {
   if (level === 1) {
-    ctx.fillStyle = 'rgba(38, 26, 16, 0.75)'
+    const dirt = ctx.createRadialGradient(x + TILE / 2, y + TILE / 2, 4, x + TILE / 2, y + TILE / 2, TILE * 0.7)
+    dirt.addColorStop(0, 'rgba(58, 40, 24, 0.85)')
+    dirt.addColorStop(1, 'rgba(30, 20, 12, 0.7)')
+    ctx.fillStyle = dirt
     ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4)
+    for (let k = 0; k < 6; k++) {
+      const sx = x + 5 + rnd() * 30
+      const sy = y + 5 + rnd() * 30
+      ctx.fillStyle = '#6d5a44'
+      ctx.beginPath()
+      ctx.ellipse(sx, sy, 1.6, 1.1, 0, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = 'rgba(255, 240, 210, 0.3)'
+      ctx.fillRect(sx - 0.8, sy - 0.8, 0.8, 0.6)
+    }
     ctx.strokeStyle = 'rgba(214, 180, 110, 0.55)'
     ctx.lineWidth = 1
     ctx.beginPath()
@@ -83,8 +104,15 @@ function drawBed(ctx: CanvasRenderingContext2D, x: number, y: number, level: num
     }
     ctx.stroke()
   } else if (level === 2) {
-    ctx.fillStyle = '#4f545f'
+    const slab = ctx.createLinearGradient(x, y, x + TILE, y + TILE)
+    slab.addColorStop(0, '#5e6370')
+    slab.addColorStop(1, '#3c404a')
+    ctx.fillStyle = slab
     ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4)
+    for (let k = 0; k < 14; k++) {
+      ctx.fillStyle = rnd() < 0.5 ? 'rgba(0, 0, 0, 0.2)' : 'rgba(255, 255, 255, 0.1)'
+      ctx.fillRect(x + 4 + rnd() * 31, y + 4 + rnd() * 31, 1.3, 1.3)
+    }
     ctx.fillStyle = 'rgba(255, 255, 255, 0.08)'
     ctx.fillRect(x + 2, y + 2, TILE - 4, 3)
     ctx.strokeStyle = '#30343d'
@@ -98,8 +126,14 @@ function drawBed(ctx: CanvasRenderingContext2D, x: number, y: number, level: num
     ctx.lineTo(cx + (rnd() - 0.5) * 10, y + TILE - 3)
     ctx.stroke()
   } else {
-    ctx.fillStyle = '#1c232b'
+    const plate = ctx.createLinearGradient(x, y, x + TILE, y + TILE)
+    plate.addColorStop(0, '#36414d')
+    plate.addColorStop(1, '#141a20')
+    ctx.fillStyle = plate
     ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4)
+    // Grille antidérapante
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.06)'
+    for (let gy = 0; gy < 6; gy++) for (let gx = 0; gx < 6; gx++) ctx.fillRect(x + 5 + gx * 5.4 + (gy % 2) * 2.7, y + 5 + gy * 5.4, 2, 0.8)
     ctx.strokeStyle = '#cfd8dc'
     ctx.lineWidth = 2
     ctx.strokeRect(x + 2, y + 2, TILE - 4, TILE - 4)
@@ -134,6 +168,14 @@ function woodStake(ctx: CanvasRenderingContext2D, h: number, shade: number): voi
   ctx.stroke()
   ctx.fillStyle = 'rgba(0, 0, 0, 0.25)'
   ctx.fillRect(0.4, -h * 0.55, w - 0.4, h * 0.55 + 4)
+  ctx.fillStyle = 'rgba(255, 235, 190, 0.3)'
+  ctx.fillRect(-w + 0.6, -h * 0.5, 0.8, h * 0.5 + 3)
+  ctx.strokeStyle = 'rgba(60, 34, 12, 0.45)'
+  ctx.lineWidth = 0.5
+  ctx.beginPath()
+  ctx.moveTo(-0.8, -h * 0.5)
+  ctx.lineTo(-1, 3)
+  ctx.stroke()
   ctx.fillStyle = '#ecd6a4'
   ctx.beginPath()
   ctx.moveTo(0, -h)
@@ -183,14 +225,21 @@ function steelBlade(ctx: CanvasRenderingContext2D, h: number, broken: boolean): 
   const w = 3.4
   ctx.strokeStyle = '#2b323f'
   ctx.lineWidth = 1
-  ctx.fillStyle = '#d5dde6'
+  const lit = ctx.createLinearGradient(0, -h, 0, 4)
+  lit.addColorStop(0, '#ffffff')
+  lit.addColorStop(0.5, '#cfd8e2')
+  lit.addColorStop(1, '#8a97a6')
+  ctx.fillStyle = lit
   ctx.beginPath()
   ctx.moveTo(-w, 4)
   ctx.lineTo(0, -h)
   ctx.lineTo(0, 4)
   ctx.closePath()
   ctx.fill()
-  ctx.fillStyle = '#7d8996'
+  const dark = ctx.createLinearGradient(0, -h, 0, 4)
+  dark.addColorStop(0, '#9aa6b4')
+  dark.addColorStop(1, '#3c4652')
+  ctx.fillStyle = dark
   ctx.beginPath()
   ctx.moveTo(0, 4)
   ctx.lineTo(0, -h)
@@ -203,10 +252,17 @@ function steelBlade(ctx: CanvasRenderingContext2D, h: number, broken: boolean): 
   ctx.lineTo(w, 4)
   ctx.closePath()
   ctx.stroke()
+  // Fil de la lame
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)'
+  ctx.lineWidth = 0.6
+  ctx.beginPath()
+  ctx.moveTo(-w + 0.6, 3.4)
+  ctx.lineTo(-0.2, -h + 1)
+  ctx.stroke()
   if (!broken) {
     ctx.fillStyle = '#ffffff'
     ctx.beginPath()
-    ctx.arc(0, -h + 1.2, 1, 0, Math.PI * 2)
+    ctx.arc(0, -h + 1.2, 1.1, 0, Math.PI * 2)
     ctx.fill()
   }
 }

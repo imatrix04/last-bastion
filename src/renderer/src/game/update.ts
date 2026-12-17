@@ -19,13 +19,13 @@ import {
   WIDTH
 } from './config/constants'
 import { fmtGold, shareGold } from './economy'
-import { activateAbility, activeBurn, tickAbilities } from './abilities'
+import { activateAbility, activeBurn, tickAbilities, tickFlares } from './abilities'
 import { ABILITY_CONFIG, EXPLOSION, MINIGUN, PLAYER_AIM, WAVES } from './config/config'
 import { CONTROLS, DEV_ENABLED, DEV_GOLD_PER_SEC, DEV_REWARD_MULT, DEV_TOGGLE, SKIP_WAVE, type InputLike } from './config/controls'
 import { floating } from '../i18n'
-import { addText, burst, creatureDied, decal, heavyImpact, muzzle, ring, smoke, sounds, sparks, updateFx, webShot } from './fx'
+import { addText, blast, burst, creatureDied, decal, heavyImpact, muzzle, ring, smoke, sounds, sparks, updateFx, webShot } from './fx'
 import { distToRect, idx, isBaseCell, isSolidCell, resolveTiles } from './grid'
-import { advanceEvent, eventMods, playerSight, rollEvent, turretSees } from './events'
+import { advanceEvent, eventMods, litByFlare, playerSight, rollEvent, turretSees } from './events'
 import { computeFlow, nextCell, nextCellAir } from './pathing'
 import { killIndex } from './config/progress'
 import { fireRateMult, isWeapon, playerStats, spikeStats, tierOf, turretStats } from './stats'
@@ -50,6 +50,7 @@ export function step(state: GameState, dt: number, input: InputLike): void {
   updatePlayers(state, dt, input)
   updateWaves(state, dt, input)
   advanceEvent(state, dt)
+  tickFlares(state, dt)
   if (state.flowDirty) computeFlow(state)
   updateEnemies(state, dt)
   updateTurrets(state, dt)
@@ -110,13 +111,14 @@ export function turretTarget(state: GameState, b: Building, cx: number, cy: numb
  * Cible du joueur : un Cracheur à portée passe avant tout le monde (il détruit les tourelles),
  * sinon l'ennemi le plus proche.
  */
-export function priorityEnemy(state: GameState, x: number, y: number, rawRange: number): Enemy | null {
-  // Brouillard : le joueur ne tire que sur ce qu'il voit
-  const range = Math.min(rawRange, playerSight(state))
+export function priorityEnemy(state: GameState, x: number, y: number, range: number): Enemy | null {
+  // Brouillard : le joueur ne tire que sur ce qu'il voit (près de lui, ou éclairé par une fusée)
+  const sight = playerSight(state)
+  const canSee = (e: Enemy): boolean => Math.hypot(e.x - x, e.y - y) <= sight || litByFlare(state, e)
   let best: Enemy | null = null
   let bestD = range * range
   for (const e of state.enemies) {
-    if (e.hp <= 0 || e.kind !== 'spitter') continue
+    if (e.hp <= 0 || e.kind !== 'spitter' || !canSee(e)) continue
     const dx = e.x - x
     const dy = e.y - y
     const d = dx * dx + dy * dy
@@ -125,7 +127,7 @@ export function priorityEnemy(state: GameState, x: number, y: number, rawRange: 
       best = e
     }
   }
-  return best ?? nearestEnemy(state, x, y, range)
+  return best ?? nearestEnemy(state, x, y, range, canSee)
 }
 
 /**
@@ -183,7 +185,7 @@ function fire(
 }
 
 function damageEnemy(e: Enemy, amount: number): void {
-  e.hp -= amount
+  e.hp -= amount * (1 + (e.mark ?? 0))
   e.flash = 0.08
 }
 
@@ -291,6 +293,7 @@ function updatePlayers(state: GameState, dt: number, input: InputLike): void {
     c.abilities.forEach((code, i) => {
       if (input.wasPressed(code)) activateAbility(state, p, i)
     })
+    p.onFire = activeBurn(p) > 0
 
     // Amélioration (une pression = une amélioration)
     if (input.wasPressed(c.upgrade)) actUpgrade(state, p)
@@ -619,13 +622,18 @@ function updateEnemies(state: GameState, dt: number): void {
     if (e.hp <= 0) continue
     const def = ENEMIES[e.kind]
     e.flash = Math.max(0, e.flash - dt)
-    e.attackCd -= dt
+    // Onde de givre : déplacement, attaque et capacités au ralenti. Fusée : plus de dégâts dans sa lumière.
+    const pace = (e.chillT ?? 0) > 0 ? 1 - (e.chillSlow ?? 0) : 1
+    e.chillT = Math.max(0, (e.chillT ?? 0) - dt)
+    e.mark = 0
+    for (const f of state.flares) if (Math.hypot(e.x - f.x, e.y - f.y) <= f.r * 0.85 + e.radius) e.mark = Math.max(e.mark, f.vuln)
+    e.attackCd -= dt * pace
     e.age += dt
     e.vx = 0
     e.vy = 0
     if (e.burnT > 0) {
       e.burnT -= dt
-      e.hp -= e.burnDps * dt
+      e.hp -= e.burnDps * (1 + e.mark) * dt
       if (e.hp <= 0) continue
     }
     if (e.jump > 0) {
@@ -634,11 +642,11 @@ function updateEnemies(state: GameState, dt: number): void {
       advanceJump(state, e, dt)
       continue
     }
-    if (e.kind === 'spider' && spiderAbility(state, e, dt)) {
+    if (e.kind === 'spider' && spiderAbility(state, e, dt * pace)) {
       e.attacking = false
       continue
     }
-    if (e.kind === 'spitter' && spitterAbility(state, e, dt)) {
+    if (e.kind === 'spitter' && spitterAbility(state, e, dt * pace)) {
       e.attacking = false
       continue
     }
@@ -674,7 +682,7 @@ function updateEnemies(state: GameState, dt: number): void {
     e.attacking = false
     if (e.stuck) chew(state, e)
 
-    let speed = def.speed * eventMods(state).mobSpeed
+    let speed = def.speed * eventMods(state).mobSpeed * pace
     const here = state.grid[idx(col, row)]
     if (here && here.kind === 'spikes') speed *= spikeStats(here.level).slow
     const tx = (next.col + 0.5) * TILE
@@ -740,6 +748,7 @@ function deathFx(state: GameState, e: Enemy): void {
   if (boss) {
     ring(state, e.x, e.y, '#ffcdd2', 130 * big / 1.5)
     ring(state, e.x, e.y, def.color, 80 * big / 1.5)
+    blast(state, e.x, e.y, 34 * big / 1.5)
     state.shake = Math.min(1, state.shake + (e.kind === 'rageboss' ? 1 : 0.7))
   }
 }
@@ -836,7 +845,7 @@ function updateSpikes(state: GameState, dt: number): void {
     const b = state.grid[idx(col, row)]
     if (!b || b.kind !== 'spikes') continue
     const spikes = spikeStats(b.level)
-    e.hp -= spikes.dps * dt
+    e.hp -= spikes.dps * (1 + (e.mark ?? 0)) * dt
     e.flash = Math.max(e.flash, 0.05)
     damageBuilding(state, b, spikes.wearPerSec * dt)
   }
@@ -852,11 +861,20 @@ function explode(state: GameState, x: number, y: number, radius: number, damage:
   }
   heavyImpact(state, x, y)
   ring(state, x, y, color, radius)
-  burst(state, x, y, color, 10, 170)
-  burst(state, x, y, '#fff3e0', 2, 0, 3)
-  sparks(state, x, y, '#ffe0b2', 10, 260)
-  smoke(state, x, y, '#8d6e63', 3, 50)
+  blast(state, x, y, Math.max(14, radius * 0.6))
+  burst(state, x, y, '#3e2f26', 6, 170)
   state.shake = Math.min(1, state.shake + 0.05)
+}
+
+/** Feu sur glace : gros dégâts d'un coup, mais le gel fond (un seul choc par onde de givre). La brûlure continue. */
+function thermalShock(state: GameState, e: Enemy, burnDps: number): void {
+  e.chillT = 0
+  damageEnemy(e, burnDps * ABILITY_CONFIG.fireBullets.shockSeconds)
+  ring(state, e.x, e.y, '#ffffff', e.radius + 26)
+  burst(state, e.x, e.y, '#eceff1', 10, 110)
+  sparks(state, e.x, e.y, '#81d4fa', 8, 240)
+  sparks(state, e.x, e.y, '#ffab40', 8, 240)
+  addText(state, e.x, e.y - e.radius - 18, floating('float.shock'), '#ffffff')
 }
 
 function updateBullets(state: GameState, dt: number): void {
@@ -878,8 +896,8 @@ function updateBullets(state: GameState, dt: number): void {
           if (b.splash > 0) {
             explode(state, b.x, b.y, b.splash, b.damage, style.color)
           } else if (b.style === 2) {
-            sparks(state, b.x, b.y, style.color, 8, 200)
-            burst(state, b.x, b.y, style.color, 1, 0, 3)
+            sparks(state, b.x, b.y, style.color, 6, 200)
+            blast(state, b.x, b.y, 9)
             ring(state, b.x, b.y, style.color, 26)
             damageEnemy(e, b.damage)
           } else {
@@ -890,6 +908,7 @@ function updateBullets(state: GameState, dt: number): void {
           if (b.burn > 0) {
             e.burnT = ABILITY_CONFIG.fireBullets.burnSeconds
             e.burnDps = b.burn
+            if ((e.chillT ?? 0) > 0) thermalShock(state, e, b.burn)
           }
           alive = false
           break

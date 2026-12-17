@@ -98,6 +98,27 @@ export const IconFlame = (p: P): React.JSX.Element => (
   </svg>
 )
 
+export const IconFrost = (p: P): React.JSX.Element => (
+  <svg {...base(p)}>
+    <path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7" />
+    <path d="M9 3.5l3 2.5 3-2.5M9 20.5l3-2.5 3 2.5" />
+  </svg>
+)
+
+export const IconRepairKit = (p: P): React.JSX.Element => (
+  <svg {...base(p)}>
+    <path d="M3 8h18v12H3z" fill="currentColor" fillOpacity="0.2" />
+    <path d="M9 8V4h6v4M12 11v6M9 14h6" />
+  </svg>
+)
+
+export const IconFlare = (p: P): React.JSX.Element => (
+  <svg {...base(p)}>
+    <path d="M9 13h6v9H9z" fill="currentColor" fillOpacity="0.25" />
+    <path d="M12 10V2M7 11L3 6M17 11l4-5M8 6L7 3M16 6l1-3" />
+  </svg>
+)
+
 export const IconBolt = (p: P): React.JSX.Element => (
   <svg {...base(p)}>
     <path d="M13.5 2L5 13.5h6L9.5 22 19 9.8h-6.2z" fill="currentColor" fillOpacity="0.2" />
@@ -188,6 +209,9 @@ export const PERK_ICONS: Record<PerkId, (p: P) => React.JSX.Element> = {
   bulletSpeed: IconBulletSpeed,
   overclock: IconBolt,
   fireBullets: IconFlame,
+  frostWave: IconFrost,
+  repairKit: IconRepairKit,
+  flare: IconFlare,
   turrets: IconTurrets,
   spikes: IconSpikes,
   precision: IconPrecision

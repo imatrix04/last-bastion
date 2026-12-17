@@ -351,7 +351,11 @@ export const PERK_BALANCE = {
   // Capacité active « Balles enflammées » : le rang 1 la débloque, les suivants l'améliorent (voir ABILITY_CONFIG).
   fireBullets: { costs: [500, 800, 1250, 1600, 2000], perRank: 0 },
   // Nombre de pieux posables : 3 de base, +1 par rang (voir SPIKE_LIMIT).
-  spikes: { costs: [250, 380, 540, 760, 990], perRank: 0 }
+  spikes: { costs: [250, 380, 540, 760, 990], perRank: 0 },
+  // Capacités actives : le rang 1 débloque, les suivants améliorent (voir ABILITY_CONFIG).
+  frostWave: { costs: [450, 700, 1100, 1500, 1900], perRank: 0 },
+  repairKit: { costs: [450, 700, 1100, 1500, 1900], perRank: 0 },
+  flare: { costs: [350, 550, 850, 1200, 1600], perRank: 0 }
 }
 
 /** Capacités actives : touches 1 à 3 du joueur, jusqu'à ABILITY_SLOTS équipées par partie. */
@@ -365,12 +369,47 @@ export const ABILITY_SLOTS = 3
 export const ABILITY_CONFIG = {
   fireBullets: {
     burnSeconds: 3,
+    /** Choc thermique : une balle enflammée sur un monstre gelé inflige d'un coup autant que `shockSeconds` de brûlure, et le dégèle. */
+    shockSeconds: 3,
     ranks: [
       { duration: 10, cooldown: 60, burnDps: 20 },
       { duration: 11, cooldown: 57, burnDps: 26 },
       { duration: 12, cooldown: 53, burnDps: 34 },
       { duration: 13, cooldown: 48, burnDps: 44 },
       { duration: 15, cooldown: 42, burnDps: 60 }
+    ]
+  },
+  /** Onde de givre : les monstres à moins de `radius` px sont ralentis (déplacement et attaque) de `slow` pendant `duration` s. */
+  frostWave: {
+    ranks: [
+      { duration: 4, cooldown: 45, radius: 160, slow: 0.5 },
+      { duration: 4.5, cooldown: 42, radius: 180, slow: 0.55 },
+      { duration: 5, cooldown: 39, radius: 200, slow: 0.6 },
+      { duration: 5.5, cooldown: 36, radius: 220, slow: 0.65 },
+      { duration: 6, cooldown: 32, radius: 245, slow: 0.72 }
+    ]
+  },
+  /** Kit de réparation : rend `heal` (part des PV max) aux bâtiments à moins de `radius` px et retire leurs toiles. Gratuit en or.
+      `duration` : durée de l'effet visuel seulement. */
+  repairKit: {
+    ranks: [
+      { duration: 1, cooldown: 70, radius: 140, heal: 0.4 },
+      { duration: 1, cooldown: 65, radius: 160, heal: 0.55 },
+      { duration: 1, cooldown: 60, radius: 180, heal: 0.7 },
+      { duration: 1, cooldown: 55, radius: 200, heal: 0.85 },
+      { duration: 1, cooldown: 50, radius: 225, heal: 1 }
+    ]
+  },
+  /** Fusée éclairante : lancée `throwDistance` px devant le joueur, elle éclaire `radius` px pendant `duration` s (perce le
+      brouillard) ; les monstres dans sa lumière subissent `vuln` de dégâts en plus (mettre 0 pour ne faire qu'éclairer). */
+  flare: {
+    throwDistance: 200,
+    ranks: [
+      { duration: 8, cooldown: 55, radius: 180, vuln: 0.1 },
+      { duration: 10, cooldown: 51, radius: 210, vuln: 0.15 },
+      { duration: 12, cooldown: 47, radius: 240, vuln: 0.2 },
+      { duration: 14, cooldown: 43, radius: 275, vuln: 0.25 },
+      { duration: 16, cooldown: 38, radius: 315, vuln: 0.3 }
     ]
   }
 }

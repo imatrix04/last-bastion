@@ -1752,8 +1752,8 @@ table.controls td:first-child {
   border-color: var(--edge);
 }
 .buildbar.folded {
-  padding-top: 0.3em;
-  padding-bottom: 0.3em;
+  padding-top: 0.55em;
+  padding-bottom: 0.4em;
 }
 
 /* ------------------------------------------------ arbre de compétences : vie */
@@ -1920,6 +1920,244 @@ table.controls td:first-child {
   .node.bought::after,
   .sk-tier.lit::before,
   .sk-tier.fork.lit .node::before {
+    animation: none;
+  }
+}
+
+/* ----------------------------------------------- menu principal low-poly */
+.screen.home {
+  background: #07100c;
+  overflow: hidden;
+  --cut: polygon(var(--notch) 0, 100% 0, 100% calc(100% - var(--notch)), calc(100% - var(--notch)) 100%, 0 100%, 0 var(--notch));
+  --notch: 0.6em;
+}
+.backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.backdrop .twinkle {
+  fill: #5fd6ee;
+  opacity: 0;
+  animation: twinkle 7s ease-in-out infinite;
+}
+@keyframes twinkle {
+  50% {
+    opacity: 0.09;
+  }
+}
+.home-rail,
+.home-hero {
+  position: relative;
+}
+.home-rail {
+  gap: 1.3em;
+  padding-top: 1.8em;
+  background: linear-gradient(90deg, rgba(5, 10, 8, 0.9), rgba(5, 10, 8, 0.55));
+  border-right: none;
+}
+
+/* Titre : lettres à deux pans, comme une pierre taillée */
+.home .brand-mark {
+  filter: drop-shadow(0 0 0.7em rgba(95, 214, 238, 0.35));
+}
+.home .brand h1 {
+  font-size: 3.2em;
+  font-style: italic;
+  filter: drop-shadow(0 0.07em 0 #02060a);
+}
+.home .brand h1,
+.home .brand h1 span {
+  background: linear-gradient(172deg, #ffffff 0 48%, #a9c4b8 48.5% 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent;
+}
+.home .brand h1 span {
+  display: block;
+  font-size: 1.12em;
+  background-image: linear-gradient(172deg, #c4f6ff 0 46%, #35a9d0 46.5% 100%);
+}
+
+/* Boutons : plaques à angles coupés. Le fond du bouton fait le liseré, ::before le remplissage. */
+.home .menu-list {
+  border-top: none;
+  gap: 0.34em;
+}
+.home .mi {
+  --rim: #2f4a3c;
+  --fill: #0f1c16;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  grid-template-columns: 2em 1fr auto;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.52em 0.9em;
+  background: var(--rim);
+  border: none;
+  clip-path: var(--cut);
+  transition: transform 0.16s cubic-bezier(0.3, 1.5, 0.5, 1), background-color 0.16s;
+  animation: mi-in 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+}
+.home .mi::before,
+.home .mi::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+}
+.home .mi::before {
+  inset: 2px;
+  clip-path: var(--cut);
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, 0.07) 3em, transparent 3em),
+    linear-gradient(245deg, rgba(255, 255, 255, 0.05) 30%, transparent 30%),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 50%, transparent 50%),
+    var(--fill);
+}
+/* Reflet qui traverse au survol */
+.home .mi::after {
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 30%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent);
+  transform: translateX(-160%) skewX(-24deg);
+}
+.home .mi:hover:not(:disabled),
+.home .mi:focus-visible,
+.home .mi.open {
+  --rim: var(--accent);
+  --fill: #14302c;
+  background: var(--rim);
+  box-shadow: none;
+  outline: none;
+  transform: translateX(0.55em);
+}
+.home .mi:hover::after,
+.home .mi:focus-visible::after {
+  transform: translateX(440%) skewX(-24deg);
+  transition: transform 0.5s ease-out;
+}
+.home .mi:active:not(:disabled) {
+  transform: translateX(0.55em) scale(0.98);
+}
+.home .mi.primary {
+  --rim: #ffe072;
+  --fill: #eeae26;
+  color: #1a1305;
+  padding-top: 0.75em;
+  padding-bottom: 0.75em;
+  font-size: 1.4em;
+}
+.home .mi.primary:hover:not(:disabled),
+.home .mi.primary:focus-visible {
+  --rim: #fff0ad;
+  --fill: #ffc43d;
+}
+.home .mi-ico {
+  width: 1.45em;
+  height: 1.45em;
+  filter: drop-shadow(0 0.08em 0.1em rgba(0, 0, 0, 0.6));
+}
+.home .mi-sep {
+  height: 0.5em;
+  border: none;
+}
+.home .menu-list > :nth-child(2) { animation-delay: 0.04s; }
+.home .menu-list > :nth-child(3) { animation-delay: 0.08s; }
+.home .menu-list > :nth-child(5) { animation-delay: 0.12s; }
+.home .menu-list > :nth-child(6) { animation-delay: 0.16s; }
+.home .menu-list > :nth-child(7) { animation-delay: 0.2s; }
+.home .menu-list > :nth-child(8) { animation-delay: 0.24s; }
+.home .menu-list > :nth-child(9) { animation-delay: 0.28s; }
+@keyframes mi-in {
+  from {
+    opacity: 0;
+    transform: translateX(-2.5em) skewX(-8deg);
+  }
+}
+.home .online-box {
+  border: none;
+  background: rgba(10, 20, 16, 0.92);
+  box-shadow: inset 3px 0 0 var(--accent);
+  clip-path: var(--cut);
+}
+.home .online-box button,
+.home .online-box input,
+.home .sheet {
+  clip-path: var(--cut);
+  --notch: 0.45em;
+}
+
+/* Personnage : cadre taillé, socle de pierre et cristaux flottants */
+.home .hero-frame {
+  --notch: 2.2em;
+  border: none;
+  background: #33584a;
+  clip-path: var(--cut);
+}
+.home .hero-frame::before,
+.home .hero-frame::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  clip-path: var(--cut);
+  transform: none;
+  background:
+    radial-gradient(circle at 50% 55%, rgba(95, 214, 238, 0.2), transparent 58%),
+    linear-gradient(118deg, rgba(255, 255, 255, 0.06) 28%, transparent 28.2%),
+    linear-gradient(248deg, rgba(255, 255, 255, 0.035) 40%, transparent 40.2%),
+    #0a1511;
+}
+.home .hero-frame::after {
+  content: none;
+}
+.home .hero-canvas {
+  position: relative;
+}
+.hero-pedestal {
+  position: absolute;
+  left: 18%;
+  width: 64%;
+  bottom: 19%;
+}
+.home .hero-crystal {
+  position: absolute;
+  z-index: 1;
+  width: 2.6em;
+  height: 2.6em;
+  filter: drop-shadow(0 0 0.6em rgba(95, 214, 238, 0.8));
+  animation: hover-float 3.4s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.hero-crystal.left {
+  left: 9%;
+  top: 30%;
+}
+.hero-crystal.right {
+  right: 10%;
+  top: 18%;
+  animation-delay: -1.7s;
+}
+@keyframes hover-float {
+  to {
+    transform: translateY(-0.9em) rotate(8deg);
+  }
+}
+.home .hero-meta {
+  gap: 0.6em;
+}
+.home .hero-meta > div {
+  padding: 0.55em 1.1em;
+  background: linear-gradient(245deg, rgba(255, 255, 255, 0.06) 30%, transparent 30%), #12211a;
+  clip-path: var(--cut);
+}
+@media (prefers-reduced-motion: reduce) {
+  .home .mi,
+  .home .hero-crystal,
+  .backdrop .twinkle {
     animation: none;
   }
 }
