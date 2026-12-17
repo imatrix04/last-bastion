@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { BARRICADE_TIERS, BUILDS, OVERCLOCK_LEVELS, PLAYER, SPIKE_LEVELS } from '../game/config/constants'
 import { abilityLine } from '../game/abilities'
-import { SPIKE_LIMIT, TURRET_LIMIT } from '../game/config/config'
+import { GOLDMINE_LIMIT, GOLDMINE_TIERS, SPIKE_LIMIT, TESLA_LIMIT, TESLA_TIERS, TURRET_LIMIT } from '../game/config/config'
 import { PERKS, UNLOCKS, UNLOCK_BY_ID, perkMult, type PerkDef, type PerkId, type TreeBranch, type UnlockDef, type UnlockId } from '../game/config/progress'
 import { TURRET_BASE_MAX_LEVEL, TURRET_BRANCHES, TURRET_EVOLVE_LEVEL, TURRET_MAX_LEVEL, TURRET_PLAIN, TURRET_PLAIN_MAX, TURRET_SPEC_LEVEL } from '../game/config/turrets'
 import { t, useT } from '../i18n'
@@ -75,7 +75,18 @@ const EFFECTS: Record<UnlockId, () => Row[]> = {
   double: () => branchRows(1),
   heavy: () => branchRows(2),
   minigun: () => evolveRows(1),
-  explosive: () => evolveRows(2)
+  explosive: () => evolveRows(2),
+  goldmine: () => [
+    [t('row.place'), gold(GOLDMINE_TIERS[0].cost)],
+    [t('row.income'), GOLDMINE_TIERS.map((l) => l.income).join(' / ')],
+    [t('row.limit'), `${GOLDMINE_LIMIT}`]
+  ],
+  tesla: () => [
+    [t('row.place'), gold(TESLA_TIERS[0].cost)],
+    [t('row.damage'), TESLA_TIERS.map((l) => l.damage).join(' / ')],
+    [t('row.chain'), TESLA_TIERS.map((l) => l.targets).join(' / ')],
+    [t('row.limit'), `${TESLA_LIMIT}`]
+  ]
 }
 
 const BRANCH_TITLES: Record<TreeBranch, string> = {

@@ -360,6 +360,18 @@ kbd {
   color: var(--muted);
 }
 
+/* Cinq objets : cases empilées (icône, nom, prix) pour que les deux barres tiennent côte à côte en coop. */
+.buildbar .slot {
+  grid-template-columns: 1fr;
+  grid-template-areas:
+    'glyph'
+    'name'
+    'cost';
+  justify-items: center;
+  min-width: 5.6em;
+  padding: 0.45em 0.4em;
+}
+
 /* ----------------------------------------------- Pop-up de choix de tourelle */
 
 .picker {

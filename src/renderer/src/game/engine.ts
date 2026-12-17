@@ -408,6 +408,7 @@ export class Game {
       kills: s.kills,
       dev: s.dev,
       selected: s.players.map((p) => p.selected),
+      unlocks: s.players.map((p) => p.unlocks),
       ping: Math.round(this.peerPing),
       colors: s.players.map((p) => p.look.color),
       abilities: s.players.map((p) => abilityHud(p))

@@ -1185,7 +1185,7 @@ function rgbaHex(hex: string, a: number): string {
 const turretBaseCache = new Map<string, HTMLCanvasElement>()
 
 /** Hasard déterministe à partir d'un entier (éclairs, scintillements) : pas d'état, pas de Math.random à chaque image. */
-const hash01 = (n: number): number => {
+export const hash01 = (n: number): number => {
   const v = Math.sin(n * 12.9898) * 43758.5453
   return v - Math.floor(v)
 }
@@ -1445,7 +1445,7 @@ function muzzleHeat(ctx: CanvasRenderingContext2D, x: number, y: number, r: numb
 }
 
 /** Éclairs d'Overclocking : de petits arcs qui crépitent autour du socle, plus nombreux aux rangs 3 et 5. */
-function overclockArcs(ctx: CanvasRenderingContext2D, boost: number, time: number): void {
+export function overclockArcs(ctx: CanvasRenderingContext2D, boost: number, time: number): void {
   const arcs = 1 + (boost >= 3 ? 1 : 0) + (boost >= 5 ? 1 : 0)
   const frame = Math.floor(time * 14)
   ctx.save()
@@ -1804,7 +1804,7 @@ export function drawTurret(ctx: CanvasRenderingContext2D, cx: number, cy: number
 }
 
 /** Toile d'araignée posée sur une arme (repère centré sur la tuile). */
-function drawWeb(ctx: CanvasRenderingContext2D, alpha: number): void {
+export function drawWeb(ctx: CanvasRenderingContext2D, alpha: number): void {
   ctx.save()
   ctx.globalAlpha = 0.25 + 0.65 * alpha
   ctx.fillStyle = 'rgba(210, 215, 235, 0.22)'

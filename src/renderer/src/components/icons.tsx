@@ -180,6 +180,21 @@ export const IconBack = (p: P): React.JSX.Element => (
   </svg>
 )
 
+export const IconGoldmine = (p: P): React.JSX.Element => (
+  <svg {...base(p)}>
+    <path d="M3 20L8 6l4-2 5 3 4 13zM9 20v-7h6v7" />
+    <path d="M8 12h8" />
+  </svg>
+)
+
+export const IconTesla = (p: P): React.JSX.Element => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="6" r="3" />
+    <path d="M10.5 9L9 19M13.5 9L15 19M9.5 13h5M9 16h6M6 20h12" />
+    <path d="M19 3l-2 4h3l-2 4" />
+  </svg>
+)
+
 export const UNLOCK_ICONS: Record<UnlockId, (p: P) => React.JSX.Element> = {
   stone: IconStone,
   bronze: IconBronze,
@@ -189,7 +204,9 @@ export const UNLOCK_ICONS: Record<UnlockId, (p: P) => React.JSX.Element> = {
   double: IconDouble,
   heavy: IconHeavy,
   minigun: IconMinigun,
-  explosive: IconExplosive
+  explosive: IconExplosive,
+  goldmine: IconGoldmine,
+  tesla: IconTesla
 }
 
 /** Tourelle : socle et canon. */

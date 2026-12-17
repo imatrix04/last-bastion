@@ -3,7 +3,7 @@ import { BASE, BULLET_STYLES, ENEMIES, HEIGHT, OVERCLOCK_LEVELS, TILE, WIDTH } f
 import { abilityHud } from './abilities'
 import { CONTROLS, type InputLike } from './config/controls'
 import { skinAt } from './config/appearance'
-import { addText, blast, burst, decal, heavyImpact, muzzle, repaired, upgraded, wallBuilt, turretBuilt, spikesBuilt, creatureDied, ring, sounds, updateFx, webShot } from './fx'
+import { addText, blast, burst, decal, heavyImpact, muzzle, repaired, upgraded, wallBuilt, turretBuilt, spikesBuilt, creatureDied, ring, sounds, updateFx, webShot, zap } from './fx'
 import { buildingAt, idx, inBounds } from './grid'
 import { INTERP_DELAY, buildKindAt, enemyKindAt, type Snap } from './config/netproto'
 import { KILL_KINDS } from './config/progress'
@@ -178,6 +178,9 @@ export class ClientView {
           break
         case 'x':
           blast(st, ev[1], ev[2], ev[3])
+          break
+        case 'z':
+          zap(st, ev.slice(1) as number[])
           break
         case 'w':
           webShot(st, ev[1], ev[2], ev[3], ev[4], -1, -1, ev[5] === 1)
@@ -421,6 +424,7 @@ export class ClientView {
       kills: st.kills,
       dev: false,
       selected: st.players.map((p) => p.selected),
+      unlocks: st.players.map((p) => p.unlocks),
       ping: Math.round(this.rtt),
       colors: st.players.map((p) => p.look.color),
       abilities: st.players.map((p) => abilityHud(p))

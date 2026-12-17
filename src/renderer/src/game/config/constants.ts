@@ -8,6 +8,8 @@ import {
   SPIKE_TIERS,
   WALL_BASE,
   WALL_TIERS,
+  GOLDMINE_TIERS,
+  TESLA_TIERS,
   JUMP_CONFIG,
   SPIT_CONFIG,
   WEB_CONFIG,
@@ -38,7 +40,7 @@ export const FIRST_PREP = GAME.firstPrep
 export const PREP_TIME = GAME.prepTime
 export const BUILD_REPEAT = GAME.buildRepeat
 
-export type BuildKind = 'barricade' | 'turret' | 'spikes'
+export type BuildKind = 'barricade' | 'turret' | 'spikes' | 'goldmine' | 'tesla'
 
 export interface BuildDef {
   kind: BuildKind
@@ -73,9 +75,12 @@ export const SPIKE_LEVELS: readonly SpikeLevel[] = SPIKE_TIERS
 export const BUILDS: Record<BuildKind, BuildDef> = {
   barricade: { kind: 'barricade', nameKey: 'build.barricade', cost: WALL_BASE.cost, hp: WALL_BASE.hp, solid: true, breakCost: WALL_BASE.breakCost },
   turret: { kind: 'turret', nameKey: 'build.turret', cost: TURRET_PLACE_COST, hp: TURRET_PLAIN[0].stats.hp, solid: true, breakCost: TURRET_BREAK_COST },
-  spikes: { kind: 'spikes', nameKey: 'build.spikes', cost: SPIKE_LEVELS[0].cost, hp: SPIKE_LEVELS[0].hp, solid: false, breakCost: 0 }
+  spikes: { kind: 'spikes', nameKey: 'build.spikes', cost: SPIKE_LEVELS[0].cost, hp: SPIKE_LEVELS[0].hp, solid: false, breakCost: 0 },
+  goldmine: { kind: 'goldmine', nameKey: 'build.goldmine', cost: GOLDMINE_TIERS[0].cost, hp: GOLDMINE_TIERS[0].hp, solid: true, breakCost: GOLDMINE_TIERS[0].breakCost },
+  tesla: { kind: 'tesla', nameKey: 'build.tesla', cost: TESLA_TIERS[0].cost, hp: TESLA_TIERS[0].hp, solid: true, breakCost: TESLA_TIERS[0].breakCost }
 }
-export const BUILD_ORDER: BuildKind[] = ['barricade', 'turret', 'spikes']
+// L'ordre sert au réseau et aux touches 1 à 5 : on ajoute à la fin.
+export const BUILD_ORDER: BuildKind[] = ['barricade', 'turret', 'spikes', 'goldmine', 'tesla']
 
 /** Compétences (progress.ts) qui débloquent un niveau de mur ou de pieux. */
 export type TierUnlock = 'stone' | 'bronze' | 'reinforced' | 'spikeStone' | 'spikeReinforced'

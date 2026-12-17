@@ -7,7 +7,7 @@ import { EVENT_KINDS } from '../events'
 import type { FxEvent, GameState } from '../types'
 
 /** À incrémenter à chaque changement du protocole : l'hôte refuse un client d'une autre version. */
-export const PROTO_VERSION = 20
+export const PROTO_VERSION = 21
 export const NET_PORT = 7777
 /** Fréquence d'envoi de l'état du jeu par l'hôte : un état tous les 2 pas de simulation (60 Hz). */
 export const SNAPSHOT_HZ = 30
@@ -19,7 +19,7 @@ export const INTERP_DELAY = 0.1
 // ------------------------------------------------------------------- entrées
 
 /** Ce que le joueur distant envoie : des actions logiques, indépendantes de la disposition du clavier. */
-export const ACTIONS = ['up', 'down', 'left', 'right', 'place', 'upgrade', 'remove', 'target', 'prev', 'next', 's0', 's1', 's2', 'a0', 'a1', 'a2', 'skip'] as const
+export const ACTIONS = ['up', 'down', 'left', 'right', 'place', 'upgrade', 'remove', 'target', 'prev', 'next', 's0', 's1', 's2', 's3', 's4', 'a0', 'a1', 'a2', 'skip'] as const
 export type Action = (typeof ACTIONS)[number]
 const ACTION_SET: ReadonlySet<string> = new Set(ACTIONS)
 
@@ -39,6 +39,8 @@ function codesFor(player: number): Record<Action, string> {
     s0: c.slots[0],
     s1: c.slots[1],
     s2: c.slots[2],
+    s3: c.slots[3],
+    s4: c.slots[4],
     a0: c.abilities[0],
     a1: c.abilities[1],
     a2: c.abilities[2],
@@ -175,6 +177,8 @@ function decodeFx(v: unknown): FxEvent[] {
       out.push(['m', e[1], e[2], e[3], clamp(Math.round(e[4]), 0, 5)])
     } else if (e[0] === 'x' && isNum(e[1]) && isNum(e[2]) && isNum(e[3])) {
       out.push(['x', e[1], e[2], clamp(e[3], 0, 120)])
+    } else if (e[0] === 'z' && e.length >= 5 && e.length <= 21 && e.slice(1).every(isNum)) {
+      out.push(['z', ...(e.slice(1) as number[])])
     } else if (e[0] === 'w' && isNum(e[1]) && isNum(e[2]) && isNum(e[3]) && isNum(e[4])) {
       out.push(['w', e[1], e[2], e[3], e[4], e[5] === 1 ? 1 : 0])
     } else if (e[0] === 's' && isNum(e[1]) && isNum(e[2]) && isNum(e[3])) {

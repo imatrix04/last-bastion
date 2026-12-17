@@ -105,6 +105,7 @@ const initialHud: HudState = {
   kills: 0,
   dev: false,
   selected: [0, 0],
+  unlocks: [0, 0],
   ping: 0,
   colors: [DEFAULT_COLORS[0], DEFAULT_COLORS[1]],
   abilities: [[], []]

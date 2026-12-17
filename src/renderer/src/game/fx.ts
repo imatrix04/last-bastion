@@ -200,6 +200,18 @@ export function webShot(state: GameState, x: number, y: number, tx: number, ty: 
   state.webs.push({ x, y, tx, ty, t: 0, dur: acid ? SPIT.flight : WEB.flight, col, row, acid, damage })
 }
 
+/** Durée d'affichage d'un arc électrique (s). */
+export const ARC_LIFE = 0.18
+
+/** Décharge de Tesla le long des points [x0, y0, x1, y1, ...] (rejouée chez l'invité). */
+export function zap(state: GameState, points: number[]): void {
+  const pts = points.map(Math.round)
+  log(state, ['z', ...pts])
+  if (state.arcs.length >= 24) state.arcs.shift()
+  state.arcs.push({ pts, life: ARC_LIFE })
+  sounds.play('turret', pts[0], pts[1])
+}
+
 export function addText(state: GameState, x: number, y: number, text: string, color: string): void {
   log(state, ['t', Math.round(x), Math.round(y), text, color])
   if (state.texts.length >= MAX_TEXTS) return
@@ -253,6 +265,14 @@ export function updateFx(state: GameState, dt: number): void {
     state.texts[w++] = t
   }
   state.texts.length = w
+
+  w = 0
+  for (const a of state.arcs) {
+    a.life -= dt
+    if (a.life <= 0) continue
+    state.arcs[w++] = a
+  }
+  state.arcs.length = w
 
   state.shake = Math.max(0, state.shake - dt * 2.5)
 }

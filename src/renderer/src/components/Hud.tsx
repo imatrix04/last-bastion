@@ -3,6 +3,7 @@ import { DEFAULT_COLORS } from '../game/config/appearance'
 import { useT } from '../i18n'
 import { rich } from '../i18n/rich'
 import { BUILD_ORDER, BUILDS } from '../game/config/constants'
+import { buildUnlocked } from '../game/config/progress'
 import { CONTROLS, FOLD_HUD, SKIP_WAVE } from '../game/config/controls'
 import type { AbilityHud } from '../game/types'
 import { Coin } from './Coin'
@@ -181,10 +182,10 @@ export function Hud(): React.JSX.Element {
         <div className="hud-bottom">
           {mode === 'local' ? (
             Array.from({ length: playerCount }, (_, i) => (
-              <BuildBar key={i} index={i} keyIndex={i} selected={hud.selected[i] ?? 0} gold={hud.golds[i] ?? 0} color={hud.colors[i] ?? DEFAULT_COLORS[i]} folded={folded} onFold={toggleFold} />
+              <BuildBar key={i} index={i} keyIndex={i} selected={hud.selected[i] ?? 0} unlocks={hud.unlocks[i] ?? 0} gold={hud.golds[i] ?? 0} color={hud.colors[i] ?? DEFAULT_COLORS[i]} folded={folded} onFold={toggleFold} />
             ))
           ) : (
-            <BuildBar index={myIndex} keyIndex={0} selected={hud.selected[myIndex] ?? 0} gold={hud.golds[myIndex] ?? 0} color={hud.colors[myIndex] ?? DEFAULT_COLORS[myIndex]} folded={folded} onFold={toggleFold} />
+            <BuildBar index={myIndex} keyIndex={0} selected={hud.selected[myIndex] ?? 0} unlocks={hud.unlocks[myIndex] ?? 0} gold={hud.golds[myIndex] ?? 0} color={hud.colors[myIndex] ?? DEFAULT_COLORS[myIndex]} folded={folded} onFold={toggleFold} />
           )}
         </div>
       </div>
@@ -240,6 +241,7 @@ function BuildBar({
   index,
   keyIndex,
   selected,
+  unlocks,
   gold,
   color,
   folded,
@@ -248,6 +250,7 @@ function BuildBar({
   index: number
   keyIndex: number
   selected: number
+  unlocks: number
   gold: number
   color: string
   folded: boolean
@@ -289,6 +292,8 @@ function BuildBar({
       <div className="bb-body" inert={folded}>
         <div className="slots">
           {BUILD_ORDER.map((kind, i) => {
+            // Bâtiment non débloqué : pas de case (les autres gardent leur numéro de touche).
+            if (!buildUnlocked(unlocks, kind)) return null
             const def = BUILDS[kind]
             const cls = ['slot', i === selected ? 'on' : '', gold < def.cost ? 'poor' : ''].join(' ')
             return (

@@ -283,10 +283,10 @@ export function Menu(): React.JSX.Element {
                 <tr>
                   <td>{t('controls.direct')}</td>
                   <td>
-                    <kbd>{label(CONTROLS[0].slots[0])}</kbd>–<kbd>{label(CONTROLS[0].slots[2])}</kbd>
+                    <kbd>{label(CONTROLS[0].slots[0])}</kbd>–<kbd>{label(CONTROLS[0].slots[4])}</kbd>
                   </td>
                   <td>
-                    <kbd>{label(CONTROLS[1].slots[0])}</kbd>–<kbd>{label(CONTROLS[1].slots[2])}</kbd>
+                    <kbd>{label(CONTROLS[1].slots[0])}</kbd>–<kbd>{label(CONTROLS[1].slots[4])}</kbd>
                   </td>
                 </tr>
               </tbody>

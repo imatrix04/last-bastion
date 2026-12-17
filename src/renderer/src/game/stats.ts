@@ -1,5 +1,6 @@
 import { BARRICADE_TIERS, BUILDS, OVERCLOCK_LEVELS, PLAYER, SPIKE_LEVELS, WEB, type BuildKind, type SpikeLevel, type TierUnlock } from './config/constants'
 import { PERKS, PERK_INDEX, hasUnlock, perkMult } from './config/progress'
+import { GOLDMINE_TIERS, TESLA_TIERS } from './config/config'
 import {
   TURRET_BRANCHES,
   TURRET_EVOLVE_LEVEL,
@@ -41,9 +42,9 @@ const WALL_TIERS: readonly Tier[] = [
 ]
 const SPIKE_TIERS: readonly Tier[] = SPIKE_LEVELS.map((l) => ({ nameKey: l.nameKey, cost: l.cost, hp: l.hp, breakCost: 0, unlock: l.unlock, debris: l.debris }))
 
-/** Niveaux d'un mur ou de pieux (null pour une tourelle, qui a sa propre configuration : turrets.ts). */
+/** Niveaux d'un mur, de pieux, d'une mine ou d'une Tesla (null pour une tourelle, qui a sa propre configuration : turrets.ts). */
 export function tiersOf(kind: BuildKind): readonly Tier[] | null {
-  return kind === 'barricade' ? WALL_TIERS : kind === 'spikes' ? SPIKE_TIERS : null
+  return kind === 'barricade' ? WALL_TIERS : kind === 'spikes' ? SPIKE_TIERS : kind === 'goldmine' ? GOLDMINE_TIERS : kind === 'tesla' ? TESLA_TIERS : null
 }
 
 export const maxLevelOf = (kind: BuildKind): number => tiersOf(kind)?.length ?? TURRET_MAX_LEVEL
@@ -55,6 +56,10 @@ export function tierOf(kind: BuildKind, level: number): Tier | null {
 
 export const spikeStats = (level: number): SpikeLevel => SPIKE_LEVELS[Math.min(SPIKE_LEVELS.length, Math.max(1, level)) - 1]
 
+const clampLevel = <T>(tiers: readonly T[], level: number): T => tiers[Math.min(tiers.length, Math.max(1, level)) - 1]
+export const goldmineStats = (level: number): (typeof GOLDMINE_TIERS)[number] => clampLevel(GOLDMINE_TIERS, level)
+export const teslaStats = (level: number): (typeof TESLA_TIERS)[number] => clampLevel(TESLA_TIERS, level)
+
 // ------------------------------------------------------------------------ tourelles
 
 export { TURRET_SPEC_LEVEL }
@@ -62,7 +67,7 @@ export { TURRET_SPEC_LEVEL }
 export const turretStats = (level: number, branch: Branch): TurretStats => turretLevel(level, branch).stats
 
 /** Armes de défense : ce que l'Overclocking accélère et que les araignées prennent pour cible. */
-export const isWeapon = (kind: BuildKind): boolean => kind === 'turret'
+export const isWeapon = (kind: BuildKind): boolean => kind === 'turret' || kind === 'tesla'
 
 /** Multiplicateur de l'Overclocking pour un rang donné (0 = pas d'Overclocking). */
 export const overclockMult = (rank: number): number => (rank > 0 ? OVERCLOCK_LEVELS[Math.min(OVERCLOCK_LEVELS.length, rank) - 1] : 1)

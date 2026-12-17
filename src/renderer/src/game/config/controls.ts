@@ -13,7 +13,7 @@ export interface PlayerControls {
   target: string
   prev: string
   next: string
-  /** Sélection directe des 3 objets de construction. */
+  /** Sélection directe des 5 objets de construction. */
   slots: string[]
   /** Déclenche les capacités actives équipées (emplacements 1 à 3). */
   abilities: string[]
@@ -31,7 +31,7 @@ export const CONTROLS: PlayerControls[] = [
     target: 'KeyG',
     prev: 'KeyQ',
     next: 'KeyE',
-    slots: ['Digit1', 'Digit2', 'Digit3'],
+    slots: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'],
     abilities: ['KeyZ', 'KeyX', 'KeyC']
   },
   {
@@ -45,7 +45,7 @@ export const CONTROLS: PlayerControls[] = [
     target: 'Numpad0',
     prev: 'Comma',
     next: 'Period',
-    slots: ['Numpad1', 'Numpad2', 'Numpad3'],
+    slots: ['Numpad1', 'Numpad2', 'Numpad3', 'Numpad7', 'Numpad8'],
     abilities: ['Numpad4', 'Numpad5', 'Numpad6']
   }
 ]
@@ -75,7 +75,7 @@ export const GAME_KEYS: Set<string> = new Set()
 // ------------------------------------------------------------------ touches modifiables
 
 /** Actions propres à chaque joueur. */
-export const BIND_ACTIONS = ['up', 'down', 'left', 'right', 'place', 'upgrade', 'remove', 'target', 'prev', 'next', 's0', 's1', 's2', 'a0', 'a1', 'a2'] as const
+export const BIND_ACTIONS = ['up', 'down', 'left', 'right', 'place', 'upgrade', 'remove', 'target', 'prev', 'next', 's0', 's1', 's2', 's3', 's4', 'a0', 'a1', 'a2'] as const
 export type BindAction = (typeof BIND_ACTIONS)[number]
 /** `0.up` : monter du joueur 1 · `skip` / `fold` : touches communes aux deux joueurs. */
 export type BindId = `${0 | 1}.${BindAction}` | 'skip' | 'fold'
@@ -107,7 +107,7 @@ export function getBinding(id: BindId): string {
   const a = id.slice(2) as BindAction
   if (a[0] === 's' && a.length === 2) return c.slots[Number(a[1])]
   if (a[0] === 'a' && a.length === 2) return c.abilities[Number(a[1])]
-  return c[a as Exclude<BindAction, 's0' | 's1' | 's2' | 'a0' | 'a1' | 'a2'>]
+  return c[a as Exclude<BindAction, 's0' | 's1' | 's2' | 's3' | 's4' | 'a0' | 'a1' | 'a2'>]
 }
 
 function write(id: BindId, code: string): void {
@@ -118,7 +118,7 @@ function write(id: BindId, code: string): void {
     const a = id.slice(2) as BindAction
     if (a[0] === 's' && a.length === 2) c.slots[Number(a[1])] = code
     else if (a[0] === 'a' && a.length === 2) c.abilities[Number(a[1])] = code
-    else c[a as Exclude<BindAction, 's0' | 's1' | 's2' | 'a0' | 'a1' | 'a2'>] = code
+    else c[a as Exclude<BindAction, 's0' | 's1' | 's2' | 's3' | 's4' | 'a0' | 'a1' | 'a2'>] = code
   }
 }
 
@@ -172,6 +172,9 @@ try {
       const v = raw[id]
       if (typeof v === 'string' && v.length > 0 && v.length < 32) next[id] = v
     }
+    // Une touche par défaut ajoutée depuis (objets 4 et 5) peut déjà être prise : l'action reste alors sans touche.
+    const saved = new Set(allBindIds().filter((id) => typeof raw[id] === 'string').map((id) => next[id]))
+    for (const id of allBindIds()) if (typeof raw[id] !== 'string' && saved.has(next[id])) next[id] = `None:${id}`
     const codes = Object.values(next)
     if (new Set(codes).size === codes.length && !codes.some((c) => RESERVED.has(c))) for (const id of allBindIds()) write(id, next[id])
   }

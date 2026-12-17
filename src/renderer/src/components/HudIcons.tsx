@@ -2,7 +2,7 @@
 
 type Facets = [points: string, color: string][]
 
-type Name = 'barricade' | 'turret' | 'spikes' | 'skull' | 'crystal' | 'solo' | 'coop' | 'online' | 'skills' | 'arsenal' | 'shop' | 'controls' | 'settings'
+type Name = 'barricade' | 'turret' | 'spikes' | 'goldmine' | 'tesla' | 'skull' | 'crystal' | 'solo' | 'coop' | 'online' | 'skills' | 'arsenal' | 'shop' | 'controls' | 'settings'
 
 const ICONS: Record<Name, Facets> = {
   // ---- menu principal
@@ -65,6 +65,20 @@ const ICONS: Record<Name, Facets> = {
     ['8,18 12,2 12,18', '#ffffff'], ['12,2 16,18 12,18', '#90a4ae'],
     ['15,18 18.5,6 18.5,18', '#eceff1'], ['18.5,6 22,18 18.5,18', '#78909c'],
     ['1,18 23,18 21,20 3,20', '#b0bec5'], ['3,20 21,20 19,22 5,22', '#546e7a']
+  ],
+  // Entrée de galerie étayée et pépites.
+  goldmine: [
+    ['1,22 6,8 12,3 12,22', '#8d8f99'], ['12,3 19,8 23,22 12,22', '#5d606b'],
+    ['7,22 7,12 12,9 12,22', '#2a1d12'], ['12,9 17,12 17,22 12,22', '#160e08'],
+    ['6,11 18,11 18,13 6,13', '#c08a4e'], ['6,13 8,13 8,22 6,22', '#8a5a2e'], ['16,13 18,13 18,22 16,22', '#8a5a2e'],
+    ['8,19 11,16 13,20 10,22', '#ffd04a'], ['12,20 15,17 17,21 14,22', '#b27a10'], ['3,20 5,18 7,21 4,22', '#ffe27a']
+  ],
+  // Bobine surmontée d'une sphère et d'un éclair.
+  tesla: [
+    ['12,1 8,4 12,7', '#e1f5fe'], ['12,1 16,4 12,7', '#64b5f6'],
+    ['10,7 14,7 15,18 9,18', '#90a4ae'], ['8,9 16,9 16,11 8,11', '#ffb74d'], ['8,12.5 16,12.5 16,14.5 8,14.5', '#e0913a'], ['8,16 16,16 16,18 8,18', '#b26a20'],
+    ['3,19 6,17 18,17 21,19', '#9fb4bd'], ['3,19 21,19 19,23 5,23', '#546e7a'],
+    ['20,1 17,8 19,8 17,13 23,6 20,6 22,1', '#80d8ff']
   ],
   skull: [
     ['7,2 12,2 12,11 3,9', '#ffe3e3'], ['12,2 17,2 21,9 12,11', '#f4bcbc'],

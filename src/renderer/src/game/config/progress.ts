@@ -1,6 +1,6 @@
 import { defaultLook, isSkinId, sanitizeLook, type Look, type SkinId } from './appearance'
 import { ABILITY_SLOTS, PERK_BALANCE, SCORE, SPIKE_LIMIT, TURRET_LIMIT, UNLOCK_COST } from './config'
-import type { EnemyKind, TierUnlock } from './constants'
+import type { BuildKind, EnemyKind, TierUnlock } from './constants'
 
 /**
  * Progression entre les parties : des points gagnés à la fin de chaque partie permettent de
@@ -10,7 +10,7 @@ import type { EnemyKind, TierUnlock } from './constants'
 
 // ------------------------------------------------------------ compétences à débloquer
 
-export type UnlockId = TierUnlock | 'double' | 'heavy' | 'minigun' | 'explosive'
+export type UnlockId = TierUnlock | 'double' | 'heavy' | 'minigun' | 'explosive' | 'goldmine' | 'tesla'
 export type TreeBranch = 'barricade' | 'spikes' | 'turret' | 'tech'
 
 export interface UnlockDef {
@@ -108,6 +108,23 @@ export const UNLOCKS: readonly UnlockDef[] = [
     cost: UNLOCK_COST.explosive,
     requires: 'heavy',
     tier: 1
+  },
+  // Bâtiments entiers : sans la compétence, on ne peut pas les poser.
+  {
+    id: 'goldmine',
+    branch: 'tech',
+    nameKey: 'unlock.goldmine.name',
+    blurbKey: 'unlock.goldmine.blurb',
+    cost: UNLOCK_COST.goldmine,
+    tier: 0
+  },
+  {
+    id: 'tesla',
+    branch: 'tech',
+    nameKey: 'unlock.tesla.name',
+    blurbKey: 'unlock.tesla.blurb',
+    cost: UNLOCK_COST.tesla,
+    tier: 0
   }
 ]
 
@@ -144,6 +161,9 @@ export const hasUnlock = (mask: number, id: UnlockId): boolean => (mask & BIT[id
 export const sanitizeMask = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v & ALL_BITS : 0)
 
 export const isUnlockId = (v: unknown): v is UnlockId => typeof v === 'string' && v in BIT
+
+/** Faux tant que la compétence qui débloque ce bâtiment n'est pas acquise (les autres sont disponibles d'office). */
+export const buildUnlocked = (mask: number, kind: BuildKind): boolean => (kind === 'goldmine' || kind === 'tesla' ? hasUnlock(mask, kind) : true)
 
 // ------------------------------------------------------------- améliorations du joueur
 

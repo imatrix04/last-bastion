@@ -7,15 +7,16 @@ import {
   type BuildKind
 } from './config/constants'
 import { GAME } from './config/config'
+import { GOLDMINE_LIMIT, TESLA_LIMIT } from './config/config'
 import { floating } from '../i18n'
 import { addText, burst, ring, smoke, sparks, repaired, upgraded, wallBuilt, turretBuilt, spikesBuilt } from './fx'
 import { buildingAt, distToRect, idx, isBaseCell } from './grid'
-import { PERK_INDEX, spikeCap, turretCap } from './config/progress'
+import { PERK_INDEX, buildUnlocked, spikeCap, turretCap } from './config/progress'
 import { branchUnlocked, investedCost, levelSpec, maxHpOf, nextUpgrade } from './stats'
 import { TURRET_BRANCHES, TURRET_PLAIN_MAX, type Branch } from './config/turrets'
 import type { Building, GameState, Player } from './types'
 
-export type PlacementStatus = 'ok' | 'repair' | 'upgrade' | 'poor' | 'invalid' | 'occupied' | 'limit'
+export type PlacementStatus = 'ok' | 'repair' | 'upgrade' | 'poor' | 'invalid' | 'occupied' | 'limit' | 'locked'
 
 /** Distance maximale (en cases) entre un joueur et la tourelle qu'il spécialise à distance. */
 const PICK_REACH = GAME.pickReach
@@ -30,14 +31,37 @@ export function isBuildable(col: number, row: number): boolean {
   return col >= 1 && row >= 1 && col <= COLS - 2 && row <= ROWS - 2 && !isBaseCell(col, row)
 }
 
-/** Pieux encore debout posés par ce joueur. */
-export function spikesOwned(state: GameState, owner: number): number {
-  return state.grid.reduce((n, b) => (b && b.kind === 'spikes' && b.owner === owner ? n + 1 : n), 0)
+function owned(state: GameState, kind: BuildKind, owner: number): number {
+  return state.grid.reduce((n, b) => (b && b.kind === kind && b.owner === owner ? n + 1 : n), 0)
 }
 
+/** Pieux encore debout posés par ce joueur. */
+export const spikesOwned = (state: GameState, owner: number): number => owned(state, 'spikes', owner)
+
 /** Tourelles encore debout posées par ce joueur. */
-export function turretsOwned(state: GameState, owner: number): number {
-  return state.grid.reduce((n, b) => (b && b.kind === 'turret' && b.owner === owner ? n + 1 : n), 0)
+export const turretsOwned = (state: GameState, owner: number): number => owned(state, 'turret', owner)
+
+/** Nombre maximum de bâtiments de ce type par joueur (les murs sont illimités). */
+export function buildCap(kind: BuildKind, perks: readonly number[]): number {
+  switch (kind) {
+    case 'turret':
+      return turretCap(perks)
+    case 'spikes':
+      return spikeCap(perks)
+    case 'goldmine':
+      return GOLDMINE_LIMIT
+    case 'tesla':
+      return TESLA_LIMIT
+    default:
+      return Infinity
+  }
+}
+
+const LIMIT_KEYS: Partial<Record<BuildKind, string>> = {
+  turret: 'float.limitTurrets',
+  spikes: 'float.limitSpikes',
+  goldmine: 'float.limitMines',
+  tesla: 'float.limitTeslas'
 }
 
 export function placementStatus(state: GameState, p: Player, col: number, row: number): PlacementStatus {
@@ -50,13 +74,14 @@ export function placementStatus(state: GameState, p: Player, col: number, row: n
     const up = nextUpgrade(existing, p.unlocks)
     return up && !up.locked ? 'upgrade' : 'occupied'
   }
+  const kind = BUILD_ORDER[p.selected]
+  if (!buildUnlocked(p.unlocks, kind)) return 'locked'
   for (const q of state.players) {
     if (Math.floor(q.x / TILE) === col && Math.floor(q.y / TILE) === row) return 'invalid'
   }
   // Un mur ou une tourelle ne se pose pas sur un monstre : il resterait coincé dedans et ne pourrait plus attaquer.
   if (BUILDS[BUILD_ORDER[p.selected]].solid && enemyOnTile(state, col, row)) return 'invalid'
-  if (BUILD_ORDER[p.selected] === 'turret' && turretsOwned(state, p.id) >= turretCap(p.perks)) return 'limit'
-  if (BUILD_ORDER[p.selected] === 'spikes' && spikesOwned(state, p.id) >= spikeCap(p.perks)) return 'limit'
+  if (owned(state, kind, p.id) >= buildCap(kind, p.perks)) return 'limit'
   return p.gold >= BUILDS[BUILD_ORDER[p.selected]].cost ? 'ok' : 'poor'
 }
 
@@ -136,8 +161,8 @@ export function actPlace(state: GameState, p: Player, press: boolean): boolean {
       p.gold -= BUILDS[kind].cost
       const b = placeBuilding(state, kind, col, row, p.perks[PERK_INDEX.overclock] ?? 0, p.id)
       b.pop = 0.7
-      if (kind === 'barricade') wallBuilt(state, cx, cy)
-      else if (kind === 'turret') turretBuilt(state, cx, cy)
+      if (kind === 'barricade' || kind === 'goldmine') wallBuilt(state, cx, cy)
+      else if (kind === 'turret' || kind === 'tesla') turretBuilt(state, cx, cy)
       else spikesBuilt(state, cx, cy)
       burst(state, cx, cy, '#d7ccc8', 6, 70)
       smoke(state, cx, cy + 8, '#a1887f', 3, 40)
@@ -172,9 +197,13 @@ export function actPlace(state: GameState, p: Player, press: boolean): boolean {
       return false
     case 'limit':
       if (press) {
-        const spikes = BUILD_ORDER[p.selected] === 'spikes'
-        addText(state, p.x, p.y - 24, spikes ? floating('float.limitSpikes', spikeCap(p.perks)) : floating('float.limitTurrets', turretCap(p.perks)), '#ff8a65')
+        const kind = BUILD_ORDER[p.selected]
+        const key = LIMIT_KEYS[kind]
+        if (key) addText(state, p.x, p.y - 24, floating(key, buildCap(kind, p.perks)), '#ff8a65')
       }
+      return false
+    case 'locked':
+      if (press) addText(state, p.x, p.y - 24, floating('float.locked'), '#ce93d8')
       return false
     case 'invalid':
       if (press) addText(state, p.x, p.y - 24, floating('float.invalid'), '#ff8a65')
@@ -248,7 +277,7 @@ export function applyTurretBranch(state: GameState, col: number, row: number, br
 export function actToggleTarget(state: GameState, p: Player): boolean {
   const { col, row } = buildTarget(p)
   const b = buildingAt(state, col, row)
-  if (!b || (b.kind !== 'turret' && b.kind !== 'barricade')) {
+  if (!b || (b.kind !== 'turret' && b.kind !== 'tesla' && b.kind !== 'barricade')) {
     addText(state, p.x, p.y - 24, floating('float.aimTurret'), '#b0bec5')
     return false
   }

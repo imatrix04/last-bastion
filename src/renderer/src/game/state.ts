@@ -30,6 +30,7 @@ export function createState(playerCount: 1 | 2, loadouts: Loadout[] = []): GameS
     blasts: [],
     webs: [],
     flares: [],
+    arcs: [],
     decals: [],
     texts: [],
     grid: new Array(COLS * ROWS).fill(null),

@@ -64,7 +64,7 @@ export function lightSources(state: GameState): Light[] {
   const out: Light[] = [{ x: (BASE.col + BASE.cols / 2) * TILE, y: (BASE.row + BASE.rows / 2) * TILE, r: s.base }]
   for (const p of state.players) out.push({ x: p.x, y: p.y, r: s.player })
   for (const f of state.flares) out.push({ x: f.x, y: f.y, r: f.r })
-  for (const b of state.grid) if (b && b.kind === 'turret') out.push({ x: (b.col + 0.5) * TILE, y: (b.row + 0.5) * TILE, r: s.turret })
+  for (const b of state.grid) if (b && (b.kind === 'turret' || b.kind === 'tesla')) out.push({ x: (b.col + 0.5) * TILE, y: (b.row + 0.5) * TILE, r: s.turret })
   return out
 }
 

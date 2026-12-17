@@ -16,6 +16,8 @@ import type { Building, GameState } from './types'
 import { drawFortress } from './fortress'
 import { drawSpikes } from './spikes'
 import { drawWall, wallLinks } from './walls'
+import { drawArcs, drawGoldmine, drawTesla } from './structures'
+import { teslaStats } from './stats'
 
 const FONT = 'system-ui, -apple-system, "Segoe UI", sans-serif'
 
@@ -570,9 +572,9 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState, bg: Canv
   for (const e of state.enemies) trampled.add(idx(Math.floor(e.x / TILE), Math.floor(e.y / TILE)))
   for (const b of state.grid) if (b && b.kind === 'spikes') drawBuilding(ctx, b, state.time, 0, trampled.has(idx(b.col, b.row)))
   drawBase(ctx, state)
-  for (const b of state.grid) if (b && b.kind !== 'spikes' && b.kind !== 'turret') drawBuilding(ctx, b, state.time, b.kind === 'barricade' ? wallLinks(state, b.col, b.row) : 0)
+  for (const b of state.grid) if (b && b.kind !== 'spikes' && b.kind !== 'turret' && b.kind !== 'tesla') drawBuilding(ctx, b, state.time, b.kind === 'barricade' ? wallLinks(state, b.col, b.row) : 0)
   // Tourelles en dernier : leur canon dépasse de la case et doit passer au-dessus des murs voisins
-  for (const b of state.grid) if (b && b.kind === 'turret') drawBuilding(ctx, b, state.time)
+  for (const b of state.grid) if (b && (b.kind === 'turret' || b.kind === 'tesla')) drawBuilding(ctx, b, state.time)
   drawGhosts(ctx, state)
   if (GFX.trails) for (const e of state.enemies) if (!enemyHidden(state, e)) drawEnemyTrail(ctx, e)
   for (const e of state.enemies) if (!enemyHidden(state, e)) drawEnemy(ctx, e, state.time)
@@ -581,6 +583,7 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState, bg: Canv
   drawGhostLabels(ctx, state)
   drawBullets(ctx, state)
   drawWebShots(ctx, state)
+  drawArcs(ctx, state)
   drawFx(ctx, state)
   drawEvent(ctx, state)
   drawFlares(ctx, state)
@@ -842,11 +845,19 @@ function drawBuilding(ctx: CanvasRenderingContext2D, b: Building, time: number, 
       drawSpikes(ctx, b, active, time)
       break
     }
+    case 'goldmine': {
+      drawGoldmine(ctx, b, time)
+      break
+    }
+    case 'tesla': {
+      drawTesla(ctx, b, time)
+      break
+    }
   }
   if (popped) ctx.restore()
 
   // Mode de ciblage « proche de la forteresse » : petit losange orange en haut à droite de la tourelle
-  if (b.kind === 'turret' && b.targeting === 1) {
+  if ((b.kind === 'turret' || b.kind === 'tesla') && b.targeting === 1) {
     ctx.fillStyle = '#ff9800'
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)'
     ctx.lineWidth = 1.2
@@ -894,11 +905,12 @@ function drawGhosts(ctx: CanvasRenderingContext2D, state: GameState): void {
     ctx.fillStyle = p.look.color
     ctx.fillRect(x + 1, y + 1, 9, 4)
 
-    if (BUILD_ORDER[p.selected] === 'turret' && status === 'ok') {
+    const kind = BUILD_ORDER[p.selected]
+    if ((kind === 'turret' || kind === 'tesla') && status === 'ok') {
       ctx.strokeStyle = 'rgba(128, 222, 234, 0.45)'
       ctx.lineWidth = 1.5
       ctx.beginPath()
-      ctx.arc(x + TILE / 2, y + TILE / 2, TURRET_PLAIN[0].stats.range, 0, Math.PI * 2)
+      ctx.arc(x + TILE / 2, y + TILE / 2, kind === 'turret' ? TURRET_PLAIN[0].stats.range : teslaStats(1).range, 0, Math.PI * 2)
       ctx.stroke()
     }
   }

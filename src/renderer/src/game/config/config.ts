@@ -222,6 +222,32 @@ export const EXPLOSION = { edgeDamage: 0.4 }
 /** Minigun : écart aléatoire de chaque balle (radians). */
 export const MINIGUN = { spread: 0.2 }
 
+// ───────────────────────────────────────────────────────────── 6 bis. MINE D'OR ET TESLA
+
+/** Nombre maximum par joueur. */
+export const GOLDMINE_LIMIT = 2
+export const TESLA_LIMIT = 2
+
+/** Mine d'or : rapporte `income` or à son propriétaire à la fin de chaque vague. Le niveau 1 se paie à la pose. */
+export const GOLDMINE_TIERS = [
+  { nameKey: 'tier.goldmine1', cost: 400, hp: 160, breakCost: 6, income: 70, debris: '#8d6e63' },
+  { nameKey: 'tier.goldmine2', cost: 600, hp: 240, breakCost: 9, income: 150, debris: '#a9afbd' },
+  { nameKey: 'tier.goldmine3', cost: 800, hp: 340, breakCost: 12, income: 250, debris: '#ffd54a' }
+] as const
+/** Mode live (sans vagues) : secondes entre deux versements. */
+export const GOLDMINE_LIVE_PERIOD = 30
+
+/**
+ * Tesla : un arc frappe un ennemi puis saute de proche en proche.
+ * damage : dégâts sur le premier · fireRate : décharges par seconde · range : portée (px) ·
+ * targets : ennemis touchés au maximum · jump : distance d'un saut (px) · falloff : dégâts conservés à chaque saut.
+ */
+export const TESLA_TIERS = [
+  { nameKey: 'tier.tesla1', cost: 250, hp: 160, breakCost: 8, damage: 22, fireRate: 0.9, range: 160, targets: 3, jump: 80, falloff: 0.7, debris: '#78909c' },
+  { nameKey: 'tier.tesla2', cost: 380, hp: 250, breakCost: 11, damage: 34, fireRate: 1.0, range: 175, targets: 4, jump: 90, falloff: 0.72, debris: '#90a4ae' },
+  { nameKey: 'tier.tesla3', cost: 620, hp: 380, breakCost: 14, damage: 50, fireRate: 1.1, range: 190, targets: 5, jump: 100, falloff: 0.75, debris: '#b39ddb' }
+] as const
+
 // ───────────────────────────────────────────────────────────── 7. TECHNOLOGIES
 
 /** Overclocking : multiplicateur de cadence de tir de TOUTES les tourelles, selon le rang (1 à 5). */
@@ -332,6 +358,8 @@ export const UNLOCK_COST = {
   heavy: 500,
   minigun: 900,
   explosive: 1000,
+  goldmine: 500,
+  tesla: 800
 }
 
 /**

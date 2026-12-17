@@ -20,15 +20,15 @@ import {
 } from './config/constants'
 import { fmtGold, shareGold } from './economy'
 import { activateAbility, activeBurn, tickAbilities, tickFlares } from './abilities'
-import { ABILITY_CONFIG, EXPLOSION, MINIGUN, PLAYER_AIM, WAVES } from './config/config'
+import { ABILITY_CONFIG, EXPLOSION, GOLDMINE_LIVE_PERIOD, MINIGUN, PLAYER_AIM, WAVES } from './config/config'
 import { CONTROLS, DEV_ENABLED, DEV_GOLD_PER_SEC, DEV_REWARD_MULT, DEV_TOGGLE, SKIP_WAVE, type InputLike } from './config/controls'
 import { floating } from '../i18n'
-import { addText, blast, burst, creatureDied, decal, heavyImpact, muzzle, ring, smoke, sounds, sparks, updateFx, webShot } from './fx'
+import { addText, blast, burst, creatureDied, decal, heavyImpact, muzzle, ring, smoke, sounds, sparks, updateFx, webShot, zap } from './fx'
 import { distToRect, idx, isBaseCell, isSolidCell, resolveTiles } from './grid'
 import { advanceEvent, eventMods, litByFlare, playerSight, rollEvent, turretSees } from './events'
 import { computeFlow, nextCell, nextCellAir } from './pathing'
-import { killIndex } from './config/progress'
-import { fireRateMult, isWeapon, playerStats, spikeStats, tierOf, turretStats } from './stats'
+import { buildUnlocked, killIndex } from './config/progress'
+import { fireRateMult, isWeapon, playerStats, goldmineStats, spikeStats, teslaStats, tierOf, turretStats } from './stats'
 import { turretForm } from './config/turrets'
 import type { Building, Enemy, GameState, Player } from './types'
 import { composeWave, createEnemy, damageScale, pickGates, spawnEnemy, spawnInterval } from './waves'
@@ -54,6 +54,8 @@ export function step(state: GameState, dt: number, input: InputLike): void {
   if (state.flowDirty) computeFlow(state)
   updateEnemies(state, dt)
   updateTurrets(state, dt)
+  updateTeslas(state, dt)
+  if (state.live) updateLiveMines(state, dt)
   updateSpikes(state, dt)
   updateBullets(state, dt)
   advanceWebs(state, dt, true)
@@ -269,6 +271,15 @@ export function acceptRemotePose(state: GameState, p: Player, x: number, y: numb
   return true
 }
 
+/** Objet suivant (`dir` = 1) ou précédent (-1), en sautant les bâtiments non débloqués. */
+function nextBuild(p: Player, dir: 1 | -1): number {
+  const n = BUILD_ORDER.length
+  let i = p.selected
+  do i = (i + dir + n) % n
+  while (!buildUnlocked(p.unlocks, BUILD_ORDER[i]))
+  return i
+}
+
 function updatePlayers(state: GameState, dt: number, input: InputLike): void {
   for (const p of state.players) {
     const c = CONTROLS[p.id]
@@ -282,11 +293,10 @@ function updatePlayers(state: GameState, dt: number, input: InputLike): void {
 
     // Choix de l'objet à construire
     c.slots.forEach((code, i) => {
-      if (input.wasPressed(code)) p.selected = i
+      if (input.wasPressed(code) && buildUnlocked(p.unlocks, BUILD_ORDER[i])) p.selected = i
     })
-    const n = BUILD_ORDER.length
-    if (input.wasPressed(c.next)) p.selected = (p.selected + 1) % n
-    if (input.wasPressed(c.prev)) p.selected = (p.selected + n - 1) % n
+    if (input.wasPressed(c.next)) p.selected = nextBuild(p, 1)
+    if (input.wasPressed(c.prev)) p.selected = nextBuild(p, -1)
 
     // Capacités actives : écoulement des durées / recharges, puis déclenchement par les touches 1 à 3
     tickAbilities(p, dt)
@@ -399,6 +409,7 @@ export function devClearWave(state: GameState): void {
 function endWave(state: GameState): void {
   const bonus = WAVES.reward.goldBase + state.wave * WAVES.reward.goldPerWave
   shareGold(state, bonus)
+  for (const b of state.grid) if (b && b.kind === 'goldmine') payMine(state, b)
   state.baseHp = Math.min(BASE.maxHp, state.baseHp + BASE.maxHp * WAVES.reward.baseHeal)
   addText(
     state,
@@ -463,12 +474,12 @@ function spiderAbility(state: GameState, e: Enemy, dt: number): boolean {
   return true
 }
 
-/** Tourelle la plus proche dans un rayon donné. */
+/** Arme de défense (tourelle ou Tesla) la plus proche dans un rayon donné. */
 function nearestTurret(state: GameState, x: number, y: number, range: number): Building | null {
   let best: Building | null = null
   let bestD = range * range
   for (const b of state.grid) {
-    if (!b || b.kind !== 'turret') continue
+    if (!b || !isWeapon(b.kind)) continue
     const dx = (b.col + 0.5) * TILE - x
     const dy = (b.row + 0.5) * TILE - y
     const d = dx * dx + dy * dy
@@ -491,7 +502,7 @@ function spitterAbility(state: GameState, e: Enemy, dt: number): boolean {
     if (e.cast > 0) return true
     e.cast = 0
     const b = state.grid[idx(e.webCol, e.webRow)]
-    if (b && b.kind === 'turret') {
+    if (b && isWeapon(b.kind)) {
       const a = Math.atan2((e.webRow + 0.5) * TILE - e.y, (e.webCol + 0.5) * TILE - e.x)
       webShot(state, e.x + Math.cos(a) * e.radius, e.y + Math.sin(a) * e.radius, (e.webCol + 0.5) * TILE, (e.webRow + 0.5) * TILE, e.webCol, e.webRow, true, SPIT.damage * damageScale(e.kind, state.wave))
     }
@@ -834,6 +845,58 @@ function updateTurrets(state: GameState, dt: number): void {
       if (heavy) state.shake = Math.min(1, state.shake + (form === 'explosive' ? 0.06 : 0.04))
       b.cooldown = 1 / (stats.fireRate * fireRateMult(b))
     }
+  }
+}
+
+/** Verse l'or d'une mine à son propriétaire. */
+function payMine(state: GameState, b: Building): void {
+  const p = state.players[b.owner] ?? state.players[0]
+  const income = goldmineStats(b.level).income
+  p.gold += income
+  b.pop = 0.6
+  const cx = (b.col + 0.5) * TILE
+  const cy = (b.row + 0.5) * TILE
+  addText(state, cx, cy - 20, `+${income}`, '#ffd54a')
+  sparks(state, cx, cy, '#ffe082', 8, 120)
+}
+
+/** Mode live : sans vagues, les mines versent à intervalle régulier (`cooldown` = temps écoulé). */
+function updateLiveMines(state: GameState, dt: number): void {
+  for (const b of state.grid) {
+    if (!b || b.kind !== 'goldmine') continue
+    b.cooldown += dt
+    if (b.cooldown < GOLDMINE_LIVE_PERIOD) continue
+    b.cooldown -= GOLDMINE_LIVE_PERIOD
+    payMine(state, b)
+  }
+}
+
+/** Tesla : frappe sa cible puis saute vers l'ennemi non touché le plus proche, avec des dégâts décroissants. */
+function updateTeslas(state: GameState, dt: number): void {
+  for (const b of state.grid) {
+    if (!b || b.kind !== 'tesla') continue
+    b.cooldown -= dt
+    if (b.cooldown > 0) continue
+    const cx = (b.col + 0.5) * TILE
+    const cy = (b.row + 0.5) * TILE
+    const stats = teslaStats(b.level)
+    let target = turretTarget(state, b, cx, cy, stats.range)
+    if (!target) continue
+    const hit = new Set<Enemy>()
+    const points = [cx, cy - 14]
+    let damage = stats.damage * eventMods(state).turretDamage
+    while (target) {
+      const from: Enemy = target
+      hit.add(from)
+      points.push(from.x, from.y)
+      damageEnemy(from, damage)
+      sparks(state, from.x, from.y, '#b3e5fc', 3, 130)
+      damage *= stats.falloff
+      target = hit.size < stats.targets ? nearestEnemy(state, from.x, from.y, stats.jump, (e) => !hit.has(e) && turretSees(state, cx, cy, e)) : null
+    }
+    zap(state, points)
+    b.recoil = 1
+    b.cooldown = 1 / (stats.fireRate * fireRateMult(b))
   }
 }
 

@@ -228,6 +228,8 @@ export type FxEvent =
   | ['w', number, number, number, number, number]
   /** Explosion (boule de feu) ['x', x, y, rayon]. */
   | ['x', number, number, number]
+  /** Arc électrique ['z', x0, y0, x1, y1, ...] : la Tesla puis chaque ennemi touché. */
+  | ['z', ...number[]]
   /** Son : 1 impact d'un canon explosif · 2 pose d'un mur · 3 amélioration · 4 réparation · 5 pose d'une tourelle · 6 pose de pieux · 7 mort d'une créature ; suivi de la position (x, y) du son. */
   | ['s', number, number, number]
 
@@ -254,6 +256,8 @@ export interface HudState {
   dev: boolean
   /** Objet de construction sélectionné par joueur. */
   selected: number[]
+  /** Compétences de chaque joueur (bits) : la barre de construction grise les bâtiments verrouillés. */
+  unlocks: number[]
   /** Latence réseau en ms (en ligne), 0 si inconnue. */
   ping: number
   /** Couleur de chaque joueur (pour l'interface). */
@@ -303,6 +307,8 @@ export interface GameState {
   webs: Web[]
   /** Fusées éclairantes au sol : `t` secondes restantes sur `dur`, rayon `r`. */
   flares: Flare[]
+  /** Arcs électriques de la Tesla, le temps d'un éclair : points [x0, y0, x1, y1, ...]. */
+  arcs: { pts: number[]; life: number }[]
   decals: Decal[]
   texts: FloatText[]
   /** Une entrée par case (COLS * ROWS). */
