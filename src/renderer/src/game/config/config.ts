@@ -167,8 +167,11 @@ export const TURRET_COSTS = {
 /** Premier niveau d'évolution (Minigun / Canon explosif) : il demande une compétence de plus. */
 export const TURRET_EVOLVE_AT = 8
 
-/** Tourelles posables par joueur : `base`, plus `perRank` par rang de l'amélioration « Tourelles » (arbre de compétences). */
-export const TURRET_LIMIT = { base: 3, perRank: 1 }
+/**
+ * Armes posables par joueur, tourelles et Tesla confondues (ex. 6 tourelles + 4 Tesla) :
+ * `base`, plus `perRank` par rang de l'amélioration « Tourelles » (arbre de compétences, voir PERK_BALANCE.turrets).
+ */
+export const TURRET_LIMIT = { base: 4, perRank: 1 }
 
 /** Pieux posables par joueur : `base`, plus `perRank` par rang de l'amélioration « Pieux » (arbre de compétences). */
 export const SPIKE_LIMIT = { base: 3, perRank: 1 }
@@ -224,9 +227,8 @@ export const MINIGUN = { spread: 0.2 }
 
 // ───────────────────────────────────────────────────────────── 6 bis. MINE D'OR ET TESLA
 
-/** Nombre maximum par joueur. */
+/** Nombre maximum de mines par joueur. Les Tesla, elles, comptent dans la limite des tourelles (TURRET_LIMIT). */
 export const GOLDMINE_LIMIT = 2
-export const TESLA_LIMIT = 2
 
 /** Mine d'or : rapporte `income` or à son propriétaire à la fin de chaque vague. Le niveau 1 se paie à la pose. */
 export const GOLDMINE_TIERS = [
@@ -243,9 +245,9 @@ export const GOLDMINE_LIVE_PERIOD = 30
  * targets : ennemis touchés au maximum · jump : distance d'un saut (px) · falloff : dégâts conservés à chaque saut.
  */
 export const TESLA_TIERS = [
-  { nameKey: 'tier.tesla1', cost: 250, hp: 160, breakCost: 8, damage: 22, fireRate: 0.9, range: 160, targets: 3, jump: 80, falloff: 0.7, debris: '#78909c' },
-  { nameKey: 'tier.tesla2', cost: 380, hp: 250, breakCost: 11, damage: 34, fireRate: 1.0, range: 175, targets: 4, jump: 90, falloff: 0.72, debris: '#90a4ae' },
-  { nameKey: 'tier.tesla3', cost: 620, hp: 380, breakCost: 14, damage: 50, fireRate: 1.1, range: 190, targets: 5, jump: 100, falloff: 0.75, debris: '#b39ddb' }
+  { nameKey: 'tier.tesla1', cost: 250, hp: 160, breakCost: 8, damage: 25, fireRate: 0.9, range: 160, targets: 3, jump: 80, falloff: 0.7, debris: '#78909c' },
+  { nameKey: 'tier.tesla2', cost: 380, hp: 250, breakCost: 11, damage: 45, fireRate: 1.0, range: 175, targets: 4, jump: 90, falloff: 0.72, debris: '#90a4ae' },
+  { nameKey: 'tier.tesla3', cost: 620, hp: 380, breakCost: 14, damage: 72, fireRate: 1.1, range: 190, targets: 5, jump: 100, falloff: 0.75, debris: '#b39ddb' }
 ] as const
 
 // ───────────────────────────────────────────────────────────── 7. TECHNOLOGIES
@@ -359,7 +361,7 @@ export const UNLOCK_COST = {
   minigun: 900,
   explosive: 1000,
   goldmine: 500,
-  tesla: 800
+  tesla: 800,
 }
 
 /**
@@ -375,7 +377,7 @@ export const PERK_BALANCE = {
   bulletSpeed: { costs: [110, 170, 310, 460, 600], perRank: 0.1 },
   overclock: { costs: [700, 1200, 1600, 2200, 3000], perRank: 0 },
   precision: { costs: [130, 300, 540, 770, 900], perRank: 0.2 },
- turrets: { costs: [350, 500, 850, 1300, 1800], perRank: 0 },
+ turrets: { costs: [350, 500, 850, 1300, 1800, 2400], perRank: 0 },
   // Capacité active « Balles enflammées » : le rang 1 la débloque, les suivants l'améliorent (voir ABILITY_CONFIG).
   fireBullets: { costs: [500, 800, 1250, 1600, 2000], perRank: 0 },
   // Nombre de pieux posables : 3 de base, +1 par rang (voir SPIKE_LIMIT).

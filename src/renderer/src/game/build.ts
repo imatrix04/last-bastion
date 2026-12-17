@@ -7,7 +7,7 @@ import {
   type BuildKind
 } from './config/constants'
 import { GAME } from './config/config'
-import { GOLDMINE_LIMIT, TESLA_LIMIT } from './config/config'
+import { GOLDMINE_LIMIT } from './config/config'
 import { floating } from '../i18n'
 import { addText, burst, ring, smoke, sparks, repaired, upgraded, wallBuilt, turretBuilt, spikesBuilt } from './fx'
 import { buildingAt, distToRect, idx, isBaseCell } from './grid'
@@ -31,27 +31,30 @@ export function isBuildable(col: number, row: number): boolean {
   return col >= 1 && row >= 1 && col <= COLS - 2 && row <= ROWS - 2 && !isBaseCell(col, row)
 }
 
+/** Tourelles et Tesla partagent la même limite : elles se comptent ensemble. */
+const isWeaponKind = (kind: BuildKind): boolean => kind === 'turret' || kind === 'tesla'
+
 function owned(state: GameState, kind: BuildKind, owner: number): number {
-  return state.grid.reduce((n, b) => (b && b.kind === kind && b.owner === owner ? n + 1 : n), 0)
+  const weapon = isWeaponKind(kind)
+  return state.grid.reduce((n, b) => (b && b.owner === owner && (b.kind === kind || (weapon && isWeaponKind(b.kind))) ? n + 1 : n), 0)
 }
 
 /** Pieux encore debout posés par ce joueur. */
 export const spikesOwned = (state: GameState, owner: number): number => owned(state, 'spikes', owner)
 
-/** Tourelles encore debout posées par ce joueur. */
+/** Armes (tourelles et Tesla) encore debout posées par ce joueur. */
 export const turretsOwned = (state: GameState, owner: number): number => owned(state, 'turret', owner)
 
 /** Nombre maximum de bâtiments de ce type par joueur (les murs sont illimités). */
 export function buildCap(kind: BuildKind, perks: readonly number[]): number {
   switch (kind) {
     case 'turret':
+    case 'tesla':
       return turretCap(perks)
     case 'spikes':
       return spikeCap(perks)
     case 'goldmine':
       return GOLDMINE_LIMIT
-    case 'tesla':
-      return TESLA_LIMIT
     default:
       return Infinity
   }
@@ -61,7 +64,7 @@ const LIMIT_KEYS: Partial<Record<BuildKind, string>> = {
   turret: 'float.limitTurrets',
   spikes: 'float.limitSpikes',
   goldmine: 'float.limitMines',
-  tesla: 'float.limitTeslas'
+  tesla: 'float.limitTurrets'
 }
 
 export function placementStatus(state: GameState, p: Player, col: number, row: number): PlacementStatus {

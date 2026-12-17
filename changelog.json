@@ -1,6 +1,40 @@
 {
   "releases": [
     {
+      "version": "1.6.0",
+      "date": "2026-12-17",
+      "added": [
+        "Nouveau bâtiment, la mine d'or : elle rapporte 70, 150 puis 250 or à chaque fin de vague selon son niveau (en mode live, toutes les 30 secondes). 2 par joueur",
+        "Nouveau bâtiment, la Tesla : un arc électrique saute d'un monstre à l'autre, jusqu'à 3, 4 puis 5 ennemis selon son niveau",
+        "La mine d'or et la Tesla se débloquent dans les compétences (500 et 800 points). Tant qu'elles sont verrouillées, elles n'apparaissent pas dans la barre de construction. Touches 4 et 5 (pavé 7 et 8 pour le joueur 2)",
+        "Trois nouvelles capacités actives : l'onde de givre ralentit les monstres autour de toi (une balle enflammée sur un monstre gelé provoque un choc thermique), le kit de réparation soigne les bâtiments proches et retire les toiles, la fusée éclairante perce le brouillard et augmente les dégâts subis par les monstres éclairés"
+      ],
+      "changed": [
+        "La page Compétences est entièrement refaite : une carte low-poly qu'on parcourt à la souris (glisser, molette pour zoomer), avec la forteresse au centre et une branche par spécialité",
+        "Grande refonte graphique : monstres, joueurs, forteresse, décors des biomes, projectiles et explosions redessinés, menu et interface de jeu en style low-poly, nouvelle pièce d'or",
+        "Tourelles et Tesla partagent la même limite : 4 au départ, jusqu'à 10 avec les 6 rangs de l'amélioration (par exemple 6 tourelles et 4 Tesla)",
+        "Le « Mur en pierre renforcé » s'appelle désormais « Mur renforcé »",
+        "Le jeu en ligne demande que les deux joueurs soient à la même version"
+      ],
+      "fixed": [],
+      "en": {
+        "added": [
+          "New building, the gold mine: it pays 70, 150 then 250 gold at the end of each wave depending on its level (every 30 seconds in live mode). 2 per player",
+          "New building, the Tesla: an electric arc jumps from one monster to the next, hitting up to 3, 4 then 5 enemies depending on its level",
+          "Gold mines and Teslas are unlocked in Skills (500 and 800 points). While locked, they do not appear in the build bar. Keys 4 and 5 (Numpad 7 and 8 for player 2)",
+          "Three new active abilities: the frost wave slows monsters around you (a fire bullet on a frozen monster causes a thermal shock), the repair kit heals nearby buildings and removes webs, the flare cuts through fog and makes lit monsters take more damage"
+        ],
+        "changed": [
+          "The Skills screen is completely rebuilt: a low-poly map you explore with the mouse (drag, scroll to zoom), with the fortress in the middle and one branch per speciality",
+          "Major graphics overhaul: monsters, players, fortress, biome scenery, projectiles and explosions redrawn, menu and in-game interface in low-poly style, new gold coin",
+          "Turrets and Teslas share one limit: 4 to start, up to 10 with the 6 ranks of the upgrade (for example 6 turrets and 4 Teslas)",
+          "The reinforced stone wall is now simply called the reinforced wall",
+          "Online play requires both players to run the same version"
+        ],
+        "fixed": []
+      }
+    },
+    {
       "version": "1.5.5",
       "date": "2026-12-17",
       "added": [

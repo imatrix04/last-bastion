@@ -528,148 +528,260 @@ table.controls td:first-child {
   background: var(--line);
 }
 
-/* ------------------------------------------------------------ arbre */
-
+/* ------------------------------------------------------------ carte des compétences */
+.screen.sk {
+  gap: 0.8em;
+  padding: 1em 1.2em 1.2em;
+}
 .sk-body {
+  position: relative;
   flex: 1;
   min-height: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 23em;
-  gap: 2.2em;
 }
-.sk-graph {
-  min-height: 0;
-  overflow-y: auto;
-  padding: 0.3em 0.6em 1em 0.3em;
-}
-.sk-branches {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1fr);
-  gap: 1.5em;
-}
-.sk-col {
-  display: flex;
-  flex-direction: column;
-}
-.sk-tier {
-  display: flex;
-  justify-content: center;
-  gap: 0.8em;
-  position: relative;
-}
-.sk-tier .node {
-  flex: 1 1 0;
-  max-width: 12em;
-}
-.sk-tier.linked {
-  margin-top: 1.7em;
-}
-.sk-tier.linked::before {
-  content: '';
+.sm {
   position: absolute;
-  top: -1.7em;
-  left: 50%;
-  width: 2px;
-  height: 1.7em;
-  margin-left: -1px;
-  background: var(--edge);
+  inset: 0;
+  overflow: clip;
+  background: #09120e;
+  border: 1px solid var(--line);
+  cursor: grab;
+  touch-action: none;
 }
-.sk-tier.fork {
-  padding-top: 0.9em;
+.sm.dragging,
+.sm.dragging button {
+  cursor: grabbing;
 }
-.sk-tier.fork::before {
-  content: '';
+.sm-world {
   position: absolute;
   top: 0;
-  left: 25%;
-  right: 25%;
-  height: 0.9em;
-  border: 2px solid var(--edge);
-  border-bottom: none;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  /* Dans la toile, les tailles sont en pixels : c'est le zoom qui les adapte à la fenêtre. */
+  font-size: 15px;
+}
+.sm-ground {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+}
+.sm-beam.open {
+  opacity: 0.55;
+}
+.sm-beam.off {
+  opacity: 0.45;
+}
+.sm-flow {
+  stroke: rgba(255, 255, 255, 0.75);
+  stroke-width: 2;
+  stroke-dasharray: 6 22;
+  animation: sm-flow 1.4s linear infinite;
+}
+@keyframes sm-flow {
+  to {
+    stroke-dashoffset: -28;
+  }
 }
 
-.node {
+/* Nœuds : la gemme est centrée sur la position, le texte dessous */
+.sm-node,
+.sm-gate {
+  --size: 86px;
+  position: absolute;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.35em;
-  padding: 0.95em 0.5em 0.85em;
+  gap: 3px;
+  width: 150px;
+  margin: calc(var(--size) / -2) 0 0 -75px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-radius: 0;
+  color: var(--text);
   text-align: center;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 2px;
+  cursor: pointer;
 }
-.node-ico {
-  font-size: 2.1em;
-  color: var(--muted);
+.sm-node:hover:not(:disabled),
+.sm-gate:hover:not(:disabled) {
+  background: none;
+  border: none;
 }
-.node-name {
+.sm-gate {
+  --size: 108px;
+}
+.sm-badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--size);
+  height: var(--size);
+  filter: drop-shadow(0 8px 6px rgba(0, 0, 0, 0.5));
+  transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.4), filter 0.25s;
+}
+.sm-gem {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.sm-facet {
+  fill: color-mix(in srgb, var(--c) 34%, #17241c);
+  stroke: color-mix(in srgb, var(--c) 34%, #17241c);
+  stroke-width: 0.5;
+}
+.sm-rim {
+  fill: none;
+  stroke: color-mix(in srgb, var(--c) 55%, #17241c);
+  stroke-width: 7;
+  stroke-linejoin: miter;
+}
+.sm-ico {
+  position: relative;
+  width: 44%;
+  height: 44%;
+  color: color-mix(in srgb, var(--c) 40%, #fff);
+}
+.sm-gate .sm-ico {
+  width: 56%;
+  height: 56%;
+}
+.sm-name,
+.sm-title {
   font-family: var(--display);
-  font-size: 0.92em;
-  font-weight: 600;
+  font-weight: 700;
+  line-height: 1.15;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  line-height: 1.15;
+  text-shadow: 0 2px 3px #000, 0 0 8px #000;
 }
-.node-cost {
-  font-size: 0.78em;
-  color: var(--muted);
+.sm-title {
+  font-size: 1.3em;
+  color: color-mix(in srgb, var(--c) 60%, #fff);
+}
+.sm-cost {
+  padding: 1px 7px;
+  font-size: 0.82em;
+  color: #c3d2c9;
+  background: rgba(4, 10, 7, 0.75);
   font-variant-numeric: tabular-nums;
 }
-.node.ready {
-  border-color: rgba(242, 177, 52, 0.7);
-}
-.node.ready .node-ico,
-.node.ready .node-cost {
-  color: var(--gold);
-}
-.node.owned {
-  border-color: rgba(127, 212, 143, 0.5);
-}
-.node.owned .node-ico,
-.node.owned .node-cost {
-  color: var(--good);
-}
-.node.blocked {
-  opacity: 0.5;
-  border-style: dashed;
-}
-.node.sel {
-  background: var(--surface-2);
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-.node.sel .node-ico {
-  color: var(--accent);
-}
-
-.sk-perks {
-  margin-top: 2.2em;
-}
-.perk-row {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 0.8em;
-}
-.pips {
+.sm-pips {
   display: flex;
-  gap: 0.25em;
-  margin-top: 0.1em;
+  gap: 4px;
+  margin-top: 2px;
 }
-.pips i {
-  width: 0.62em;
-  height: 0.62em;
+.sm-pips i {
+  width: 11px;
+  height: 11px;
+  background: #101a14;
   border: 1px solid var(--edge);
+  transform: rotate(45deg);
 }
-.pips i.on {
+.sm-pips i.on {
   background: var(--gold);
   border-color: var(--gold);
 }
 
+/* États */
+.sm-node.owned .sm-facet,
+.sm-gate .sm-facet {
+  fill: color-mix(in srgb, var(--c) 68%, #101a14);
+  stroke: color-mix(in srgb, var(--c) 68%, #101a14);
+}
+.sm-node.owned .sm-rim,
+.sm-gate .sm-rim {
+  stroke: color-mix(in srgb, var(--c) 80%, #fff);
+}
+.sm-node.owned .sm-ico {
+  color: #fff;
+}
+.sm-node.owned .sm-cost {
+  color: var(--good);
+}
+.sm-node.ready .sm-rim {
+  stroke: var(--gold);
+  animation: sm-ready 1.8s ease-in-out infinite;
+}
+.sm-node.ready .sm-cost {
+  color: var(--gold);
+}
+@keyframes sm-ready {
+  50% {
+    stroke: #fff3c4;
+    stroke-width: 11;
+  }
+}
+.sm-node.blocked .sm-badge {
+  filter: grayscale(1) brightness(0.65);
+}
+.sm-node.blocked .sm-name {
+  color: var(--muted);
+}
+.sm-node:hover .sm-badge,
+.sm-gate:hover .sm-badge {
+  transform: translateY(-5px) scale(1.07);
+}
+.sm-node.sel .sm-badge {
+  transform: scale(1.12);
+  filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 16px var(--c));
+}
+.sm-node.sel .sm-rim {
+  stroke: #fff;
+}
+.sm-node.bought .sm-badge {
+  animation: sm-bought 0.7s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes sm-bought {
+  35% {
+    transform: scale(1.3) rotate(8deg);
+    filter: drop-shadow(0 0 26px var(--gold));
+  }
+}
+
+/* Le cristal de la forteresse, au centre */
+.sm-hub {
+  position: absolute;
+  width: 130px;
+  height: 130px;
+  margin: -65px 0 0 -65px;
+  filter: drop-shadow(0 0 22px rgba(95, 214, 245, 0.7));
+  animation: d-bob 3.4s ease-in-out infinite;
+}
+.sm-hub svg {
+  width: 100%;
+  height: 100%;
+}
+
+.sm-tools {
+  position: absolute;
+  left: 0.8em;
+  bottom: 0.8em;
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  cursor: default;
+}
+.sm-tools button {
+  min-width: 2.4em;
+  padding: 0.35em 0.6em;
+}
+.sm-tools span {
+  margin-left: 0.4em;
+  font-size: 0.8em;
+  color: var(--muted);
+  text-shadow: 0 1px 3px #000;
+}
+
 .sk-detail {
-  align-self: start;
-  position: sticky;
-  top: 0;
+  position: absolute;
+  top: 0.8em;
+  right: 0.8em;
+  max-height: calc(100% - 1.6em);
+  width: 21em;
+  overflow: hidden auto;
   display: flex;
   flex-direction: column;
   gap: 1em;
@@ -677,6 +789,29 @@ table.controls td:first-child {
   background: var(--panel);
   border: 1px solid var(--line);
   border-top: 3px solid var(--accent);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+}
+.sk-detail > * {
+  flex: none;
+}
+.d-close {
+  position: absolute;
+  top: 0.4em;
+  right: 0.4em;
+  z-index: 1;
+  padding: 0 0.45em;
+  background: none;
+  border: none;
+  font-size: 1.3em;
+  color: var(--muted);
+}
+.sk-dev {
+  position: absolute;
+  right: 0.8em;
+  bottom: 0.8em;
+  display: flex;
+  gap: 0.8em;
+  font-size: 0.8em;
 }
 .d-head {
   display: flex;
@@ -887,11 +1022,6 @@ table.controls td:first-child {
 .d-status.lock {
   color: #c9a0dc;
 }
-.sk-detail .dev {
-  align-self: flex-start;
-  font-size: 0.8em;
-}
-
 /* --------------------------------------------------------------- boutique */
 
 .shop-body {
@@ -1411,15 +1541,6 @@ table.controls td:first-child {
 /* ---------------------------------------------------------------- adaptation */
 
 /* Scène étroite (petite fenêtre) : l'accueil perd son cadre, l'arbre et la boutique passent sur une colonne */
-@container (max-width: 1180px) {
-  .sk-branches {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .sk-col.b-turret {
-    grid-column: span 2;
-    order: -1;
-  }
-}
 @container (max-width: 980px) {
   .screen.home {
     grid-template-columns: 1fr;
@@ -1433,36 +1554,27 @@ table.controls td:first-child {
     width: 100%;
     margin: 0 auto;
   }
-  .sk-body,
   .shop-body {
     display: flex;
     flex-direction: column;
     gap: 1.6em;
     overflow-y: auto;
   }
-  .sk-graph,
-  .sk-detail,
   .shop-stage,
   .shop-list {
     flex: none;
   }
-  .sk-graph {
-    overflow: visible;
-  }
   .sk-detail {
-    position: static;
+    top: auto;
+    left: 0.8em;
+    width: auto;
+    max-height: 48%;
   }
   .shop-stage .hero-frame {
     width: min(100%, 22em);
   }
 }
 @container (max-width: 760px) {
-  .sk-branches {
-    grid-template-columns: 1fr;
-  }
-  .perk-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
   .swatches {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
@@ -1758,146 +1870,6 @@ table.controls td:first-child {
 
 /* ------------------------------------------------ arbre de compétences : vie */
 
-/* Les cases de la colonne Technologie ne se touchent plus */
-.sk-tier + .sk-tier:not(.linked) {
-  margin-top: 0.8em;
-}
-
-/* La barre de bifurcation va d'un centre de case à l'autre (les cases mesurent au plus 12em, 0,8em d'écart) */
-.sk-tier.fork::before {
-  left: calc(50% - min(6.4em, 25% + 0.2em));
-  right: calc(50% - min(6.4em, 25% + 0.2em));
-}
-
-/* Liaison entre deux paliers à deux cases : un trait au-dessus de chaque case (le trait unique serait écrasé par la barre de bifurcation) */
-.sk-tier.fork.linked::before {
-  display: none;
-}
-.sk-tier.fork.linked .node::before {
-  content: '';
-  position: absolute;
-  top: -1.7em;
-  left: 50%;
-  width: 2px;
-  height: 1.7em;
-  margin-left: -1px;
-  background: var(--edge);
-  pointer-events: none;
-}
-
-/* Liaison « allumée » (le palier du dessus est acquis) : de l'énergie descend le long du trait */
-.sk-tier.lit::before,
-.sk-tier.fork.lit .node::before {
-  background-image: linear-gradient(180deg, var(--edge) 0%, var(--good) 45%, var(--edge) 90%);
-  background-size: 100% 300%;
-  animation: edge-flow 1.8s linear infinite;
-}
-@keyframes edge-flow {
-  from {
-    background-position: 0 100%;
-  }
-  to {
-    background-position: 0 0;
-  }
-}
-
-/* Entrée en cascade : colonne par colonne, de haut en bas */
-.sk-col:nth-child(2) { --c: 1; }
-.sk-col:nth-child(3) { --c: 2; }
-.sk-col:nth-child(4) { --c: 3; }
-.sk-col .sk-tier:nth-child(3) { --r: 1; }
-.sk-col .sk-tier:nth-child(4) { --r: 2; }
-.sk-col .sk-tier:nth-child(5) { --r: 3; }
-.sk-col .sk-tier:nth-child(n + 6) { --r: 4; }
-.sk-col .sk-tier,
-.perk-row .node {
-  animation: node-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) backwards;
-  animation-delay: calc(var(--c, 0) * 70ms + var(--r, 0) * 80ms);
-}
-@keyframes node-in {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.94);
-  }
-}
-
-/* Cases : soulèvement au survol, lueur dorée pulsante quand on peut acheter, éclat à l'achat */
-.node {
-  position: relative;
-  cursor: pointer;
-  transition: transform 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.3), border-color 0.25s, box-shadow 0.25s, background 0.25s;
-}
-.node:hover {
-  transform: translateY(-3px);
-  border-color: color-mix(in srgb, var(--accent) 60%, var(--line));
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4), 0 0 14px color-mix(in srgb, var(--accent) 18%, transparent);
-}
-.node:active {
-  transform: translateY(0) scale(0.97);
-}
-.node .node-ico {
-  transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.5, 1), color 0.25s;
-}
-.node:hover .node-ico {
-  transform: scale(1.18) rotate(-6deg);
-}
-.node.ready {
-  animation: node-ready 2.4s ease-in-out infinite;
-}
-.node.ready:hover {
-  animation: none;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4), 0 0 16px rgba(242, 177, 52, 0.4);
-}
-@keyframes node-ready {
-  50% {
-    box-shadow: 0 0 14px rgba(242, 177, 52, 0.35);
-    border-color: rgba(255, 213, 74, 0.95);
-  }
-}
-.node.sel {
-  animation: node-sel 2.2s ease-in-out infinite;
-}
-@keyframes node-sel {
-  50% {
-    outline-offset: 4px;
-    outline-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  }
-}
-.node.bought {
-  animation: node-bought 0.6s cubic-bezier(0.3, 1.6, 0.5, 1);
-}
-.node.bought::after {
-  content: '';
-  position: absolute;
-  inset: -2px;
-  border: 2px solid var(--gold);
-  border-radius: 3px;
-  pointer-events: none;
-  animation: node-ring 0.8s ease-out forwards;
-}
-@keyframes node-bought {
-  35% {
-    transform: scale(1.1);
-    box-shadow: 0 0 26px rgba(255, 213, 74, 0.7);
-  }
-}
-@keyframes node-ring {
-  from {
-    opacity: 0.9;
-    transform: scale(1);
-  }
-  to {
-    opacity: 0;
-    transform: scale(1.45);
-  }
-}
-.pips i {
-  transition: background 0.3s, border-color 0.3s, transform 0.3s cubic-bezier(0.3, 1.8, 0.5, 1);
-}
-.pips i.on {
-  transform: scale(1.1);
-}
-
 /* Compteur de points : s'éclaire en vert à un gain, en rouge à une dépense */
 .sk-points b {
   transition: color 0.6s, text-shadow 0.6s;
@@ -1912,15 +1884,14 @@ table.controls td:first-child {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sk-col .sk-tier,
-  .perk-row .node,
-  .node.ready,
-  .node.sel,
-  .node.bought,
-  .node.bought::after,
-  .sk-tier.lit::before,
-  .sk-tier.fork.lit .node::before {
+  .sm-flow,
+  .sm-hub,
+  .sm-node.ready .sm-rim,
+  .sm-node.bought .sm-badge {
     animation: none;
+  }
+  .sm-world {
+    transition: none !important;
   }
 }
 

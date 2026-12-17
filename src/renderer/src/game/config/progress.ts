@@ -11,7 +11,7 @@ import type { BuildKind, EnemyKind, TierUnlock } from './constants'
 // ------------------------------------------------------------ compétences à débloquer
 
 export type UnlockId = TierUnlock | 'double' | 'heavy' | 'minigun' | 'explosive' | 'goldmine' | 'tesla'
-export type TreeBranch = 'barricade' | 'spikes' | 'turret' | 'tech'
+export type TreeBranch = 'barricade' | 'spikes' | 'turret' | 'goldmine'
 
 export interface UnlockDef {
   id: UnlockId
@@ -23,8 +23,6 @@ export interface UnlockDef {
   cost: number
   /** Compétence à avoir débloquée avant celle-ci. */
   requires?: UnlockId
-  /** Rang dans la branche (0 = haut de l'arbre), pour l'affichage. */
-  tier: number
 }
 
 /**
@@ -37,8 +35,7 @@ export const UNLOCKS: readonly UnlockDef[] = [
     branch: 'barricade',
     nameKey: 'unlock.stone.name',
     blurbKey: 'unlock.stone.blurb',
-    cost: UNLOCK_COST.stone,
-    tier: 0
+    cost: UNLOCK_COST.stone
   },
   {
     id: 'bronze',
@@ -46,8 +43,7 @@ export const UNLOCKS: readonly UnlockDef[] = [
     nameKey: 'unlock.bronze.name',
     blurbKey: 'unlock.bronze.blurb',
     cost: UNLOCK_COST.bronze,
-    requires: 'stone',
-    tier: 1
+    requires: 'stone'
   },
   {
     id: 'reinforced',
@@ -55,16 +51,14 @@ export const UNLOCKS: readonly UnlockDef[] = [
     nameKey: 'unlock.reinforced.name',
     blurbKey: 'unlock.reinforced.blurb',
     cost: UNLOCK_COST.reinforced,
-    requires: 'bronze',
-    tier: 2
+    requires: 'bronze'
   },
   {
     id: 'spikeStone',
     branch: 'spikes',
     nameKey: 'unlock.spikeStone.name',
     blurbKey: 'unlock.spikeStone.blurb',
-    cost: UNLOCK_COST.spikeStone,
-    tier: 0
+    cost: UNLOCK_COST.spikeStone
   },
   {
     id: 'spikeReinforced',
@@ -72,24 +66,21 @@ export const UNLOCKS: readonly UnlockDef[] = [
     nameKey: 'unlock.spikeReinforced.name',
     blurbKey: 'unlock.spikeReinforced.blurb',
     cost: UNLOCK_COST.spikeReinforced,
-    requires: 'spikeStone',
-    tier: 1
+    requires: 'spikeStone'
   },
   {
     id: 'double',
     branch: 'turret',
     nameKey: 'unlock.double.name',
     blurbKey: 'unlock.double.blurb',
-    cost: UNLOCK_COST.double,
-    tier: 0
+    cost: UNLOCK_COST.double
   },
   {
     id: 'heavy',
     branch: 'turret',
     nameKey: 'unlock.heavy.name',
     blurbKey: 'unlock.heavy.blurb',
-    cost: UNLOCK_COST.heavy,
-    tier: 0
+    cost: UNLOCK_COST.heavy
   },
   {
     id: 'minigun',
@@ -97,8 +88,7 @@ export const UNLOCKS: readonly UnlockDef[] = [
     nameKey: 'unlock.minigun.name',
     blurbKey: 'unlock.minigun.blurb',
     cost: UNLOCK_COST.minigun,
-    requires: 'double',
-    tier: 1
+    requires: 'double'
   },
   {
     id: 'explosive',
@@ -106,25 +96,22 @@ export const UNLOCKS: readonly UnlockDef[] = [
     nameKey: 'unlock.explosive.name',
     blurbKey: 'unlock.explosive.blurb',
     cost: UNLOCK_COST.explosive,
-    requires: 'heavy',
-    tier: 1
+    requires: 'heavy'
   },
   // Bâtiments entiers : sans la compétence, on ne peut pas les poser.
   {
     id: 'goldmine',
-    branch: 'tech',
+    branch: 'goldmine',
     nameKey: 'unlock.goldmine.name',
     blurbKey: 'unlock.goldmine.blurb',
-    cost: UNLOCK_COST.goldmine,
-    tier: 0
+    cost: UNLOCK_COST.goldmine
   },
   {
     id: 'tesla',
-    branch: 'tech',
+    branch: 'turret',
     nameKey: 'unlock.tesla.name',
     blurbKey: 'unlock.tesla.blurb',
-    cost: UNLOCK_COST.tesla,
-    tier: 0
+    cost: UNLOCK_COST.tesla
   }
 ]
 

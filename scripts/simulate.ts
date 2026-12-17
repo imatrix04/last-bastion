@@ -276,8 +276,8 @@ function checkUnlocks(): boolean {
   }
   const capped = placementStatus(st, pl, 10, 2) === 'limit'
   pl.perks[PERK_INDEX.turrets] = 2
-  const more = placementStatus(st, pl, 10, 2) === 'ok' && turretCap(pl.perks) === 5 && turretsOwned(st, pl.id) === 3
-  ok = report('Limite de tourelles : 3 de base, +1 par rang', placed === 3 && capped && more) && ok
+  const more = placementStatus(st, pl, 10, 2) === 'ok' && turretCap(pl.perks) === 6 && turretsOwned(st, pl.id) === 4
+  ok = report('Limite de tourelles : 4 de base, +1 par rang', placed === 4 && capped && more) && ok
 
   // Overclocking : de ×1,2 (rang 1) à ×2 (rang 5), pour les tourelles posées par un joueur qui l'a
   st = createState(1, [withOverclock(0, 5)])

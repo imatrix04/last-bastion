@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { BARRICADE_TIERS, BUILDS, OVERCLOCK_LEVELS, PLAYER, SPIKE_LEVELS } from '../game/config/constants'
 import { abilityLine } from '../game/abilities'
-import { GOLDMINE_LIMIT, GOLDMINE_TIERS, SPIKE_LIMIT, TESLA_LIMIT, TESLA_TIERS, TURRET_LIMIT } from '../game/config/config'
-import { PERKS, UNLOCKS, UNLOCK_BY_ID, perkMult, type PerkDef, type PerkId, type TreeBranch, type UnlockDef, type UnlockId } from '../game/config/progress'
+import { GOLDMINE_LIMIT, GOLDMINE_TIERS, SPIKE_LIMIT, TESLA_TIERS, TURRET_LIMIT } from '../game/config/config'
+import { PERKS, UNLOCK_BY_ID, perkMult, type PerkDef, type PerkId, type TreeBranch, type UnlockDef, type UnlockId } from '../game/config/progress'
 import { TURRET_BASE_MAX_LEVEL, TURRET_BRANCHES, TURRET_EVOLVE_LEVEL, TURRET_MAX_LEVEL, TURRET_PLAIN, TURRET_PLAIN_MAX, TURRET_SPEC_LEVEL } from '../game/config/turrets'
 import { t, useT } from '../i18n'
 import { useStore } from '../store'
 import { IconBack, PERK_ICONS, UNLOCK_ICONS } from './icons'
+import { SkillMap, type Sel } from './SkillMap'
 
 const LAST = TURRET_PLAIN[TURRET_PLAIN_MAX - 1].stats
 
@@ -78,14 +79,16 @@ const EFFECTS: Record<UnlockId, () => Row[]> = {
   explosive: () => evolveRows(2),
   goldmine: () => [
     [t('row.place'), gold(GOLDMINE_TIERS[0].cost)],
-    [t('row.income'), GOLDMINE_TIERS.map((l) => l.income).join(' / ')],
+    [t('row.incomePerWave'), GOLDMINE_TIERS.map((l) => l.income).join(' / ')],
+    [t('row.upgrades'), gold(GOLDMINE_TIERS.slice(1).map((l) => l.cost).join(' / '))],
     [t('row.limit'), `${GOLDMINE_LIMIT}`]
   ],
   tesla: () => [
     [t('row.place'), gold(TESLA_TIERS[0].cost)],
-    [t('row.damage'), TESLA_TIERS.map((l) => l.damage).join(' / ')],
+    [t('row.hit'), TESLA_TIERS.map((l) => l.damage).join(' / ')],
     [t('row.chain'), TESLA_TIERS.map((l) => l.targets).join(' / ')],
-    [t('row.limit'), `${TESLA_LIMIT}`]
+    [t('row.upgrades'), gold(TESLA_TIERS.slice(1).map((l) => l.cost).join(' / '))],
+    [t('row.limit'), t('row.sharedWithTurrets')]
   ]
 }
 
@@ -93,7 +96,7 @@ const BRANCH_TITLES: Record<TreeBranch, string> = {
   barricade: 'skills.branch.barricade',
   spikes: 'skills.branch.spikes',
   turret: 'skills.branch.turret',
-  tech: 'skills.branch.tech'
+  goldmine: 'skills.branch.goldmine'
 }
 
 /** Statistiques de base du joueur et leur unité (clé de traduction), pour afficher « actuel → prochain rang ». */
@@ -103,25 +106,6 @@ const BASE_VALUES: Record<Exclude<PerkId, 'overclock' | 'precision' | 'turrets' 
   range: { base: PLAYER.range, unit: 'unit.px', digits: 0 },
   damage: { base: PLAYER.damage, unit: 'unit.damage', digits: 1 },
   bulletSpeed: { base: PLAYER.bulletSpeed, unit: 'unit.pxs', digits: 0 }
-}
-
-type Sel = { kind: 'unlock'; id: UnlockId } | { kind: 'perk'; id: PerkId }
-
-/** Vrai pendant 0,8 s quand `value` augmente (jamais au premier affichage) : sert à jouer l'animation d'achat. */
-function useBump(value: number): boolean {
-  const prev = useRef(value)
-  const [on, setOn] = useState(false)
-  useEffect(() => {
-    if (value <= prev.current) {
-      prev.current = value
-      return
-    }
-    prev.current = value
-    setOn(true)
-    const id = setTimeout(() => setOn(false), 800)
-    return () => clearTimeout(id)
-  }, [value])
-  return on
 }
 
 /** Nombre qui défile vers sa nouvelle valeur ; `dir` vaut 'up' ou 'down' un instant après un gain ou une dépense. */
@@ -216,44 +200,6 @@ function DetailHead({ icon: Icon, kind, title }: { icon: IconType; kind: string;
         <h3>{title}</h3>
       </div>
     </header>
-  )
-}
-
-function Tile({ def, selected, onSelect }: { def: UnlockDef; selected: boolean; onSelect: () => void }): React.JSX.Element {
-  useT()
-  const progress = useStore((s) => s.progress)
-  const owned = progress.unlocked.includes(def.id)
-  const blocked = def.requires !== undefined && !progress.unlocked.includes(def.requires)
-  const state = owned ? 'owned' : blocked ? 'blocked' : progress.points >= def.cost ? 'ready' : 'poor'
-  const Icon = UNLOCK_ICONS[def.id]
-  const bought = useBump(owned ? 1 : 0)
-  return (
-    <button className={`node ${state}${selected ? ' sel' : ''}${bought ? ' bought' : ''}`} onClick={onSelect} aria-pressed={selected}>
-      <Icon className="node-ico" />
-      <span className="node-name">{t(def.nameKey)}</span>
-      <span className="node-cost">{owned ? t('skills.owned') : blocked ? t('skills.blocked') : `${def.cost} ${t('common.pts')}`}</span>
-    </button>
-  )
-}
-
-function PerkTile({ def, index, selected, onSelect }: { def: PerkDef; index: number; selected: boolean; onSelect: () => void }): React.JSX.Element {
-  useT()
-  const rank = useStore((s) => s.progress.perks[index] ?? 0)
-  const points = useStore((s) => s.progress.points)
-  const max = def.costs.length
-  const state = rank >= max ? 'owned' : points >= def.costs[rank] ? 'ready' : 'poor'
-  const Icon = PERK_ICONS[def.id]
-  const bought = useBump(rank)
-  return (
-    <button className={`node perk ${state}${selected ? ' sel' : ''}${bought ? ' bought' : ''}`} onClick={onSelect} aria-pressed={selected}>
-      <Icon className="node-ico" />
-      <span className="node-name">{t(def.nameKey)}</span>
-      <span className="pips" aria-label={t('skills.rankAria', { r: rank, m: max })}>
-        {Array.from({ length: max }, (_, i) => (
-          <i key={i} className={i < rank ? 'on' : ''} />
-        ))}
-      </span>
-    </button>
   )
 }
 
@@ -360,13 +306,12 @@ function PerkDetail({ def, index }: { def: PerkDef; index: number }): React.JSX.
 export function SkillTree(): React.JSX.Element {
   useT()
   const points = useStore((s) => s.progress.points)
-  const unlocked = useStore((s) => s.progress.unlocked)
   const counter = useCountUp(points)
   const close = useStore((s) => s.closeSkills)
   const devAdd = useStore((s) => s.devAddPoints)
   const devReset = useStore((s) => s.devReset)
-  const [sel, setSel] = useState<Sel>({ kind: 'unlock', id: UNLOCKS[0].id })
-  const branches: TreeBranch[] = ['barricade', 'spikes', 'turret', 'tech']
+  const [sel, setSel] = useState<Sel | null>(null)
+  const index = sel?.kind === 'perk' ? PERKS.findIndex((p) => p.id === sel.id) : -1
 
   return (
     <div className="screen sk">
@@ -382,80 +327,26 @@ export function SkillTree(): React.JSX.Element {
       </header>
 
       <div className="sk-body">
-        <div className="sk-graph">
-          <div className="sk-branches">
-            {branches.map((b) => {
-              const defs = UNLOCKS.filter((u) => u.branch === b)
-              const tiers = [...new Set(defs.map((u) => u.tier))].sort((x, y) => x - y)
-              return (
-                <section key={b} className={`sk-col b-${b}`}>
-                  <h3 className="sk-label">{t(BRANCH_TITLES[b])}</h3>
-                  {b === 'tech' &&
-                    PERKS.map((p, i) =>
-                      p.group === 'tech' || p.group === 'passive' ? (
-                        <div key={p.id} className="sk-tier">
-                          <PerkTile def={p} index={i} selected={sel.kind === 'perk' && sel.id === p.id} onSelect={() => setSel({ kind: 'perk', id: p.id })} />
-                        </div>
-                      ) : null
-                    )}
-                  {tiers.map((tier, i) => {
-                    const nodes = defs.filter((u) => u.tier === tier)
-                    return (
-                      <div
-                        key={tier}
-                        className={`sk-tier${nodes.length > 1 ? ' fork' : ''}${i > 0 ? ' linked' : ''}${i > 0 && defs.some((u) => u.tier === tiers[i - 1] && unlocked.includes(u.id)) ? ' lit' : ''}`}
-                      >
-                        {nodes.map((n) => (
-                          <Tile key={n.id} def={n} selected={sel.kind === 'unlock' && sel.id === n.id} onSelect={() => setSel({ kind: 'unlock', id: n.id })} />
-                        ))}
-                      </div>
-                    )
-                  })}
-                </section>
-              )
-            })}
+        <SkillMap selected={sel} onSelect={setSel} />
+
+        {sel && (
+          <aside className="sk-detail" aria-live="polite">
+            <button className="d-close" onClick={() => setSel(null)} aria-label={t('skills.close')}>
+              ×
+            </button>
+            {sel.kind === 'unlock' ? <UnlockDetail def={UNLOCK_BY_ID[sel.id]} /> : <PerkDetail def={PERKS[index]} index={index} />}
+          </aside>
+        )}
+        {import.meta.env.DEV && (
+          <div className="sk-dev">
+            <button className="link dev" onClick={() => devAdd(500)}>
+              {t('skills.devPoints')}
+            </button>
+            <button className="link dev" onClick={devReset}>
+              {t('skills.devReset')}
+            </button>
           </div>
-
-          <section className="sk-perks">
-            <h3 className="sk-label">{t('skills.soldier')}</h3>
-            <div className="perk-row">
-              {PERKS.map((p, i) =>
-                p.group === 'soldier' ? (
-                  <PerkTile key={p.id} def={p} index={i} selected={sel.kind === 'perk' && sel.id === p.id} onSelect={() => setSel({ kind: 'perk', id: p.id })} />
-                ) : null
-              )}
-            </div>
-          </section>
-
-          <section className="sk-perks">
-            <h3 className="sk-label">{t('skills.abilities')}</h3>
-            <div className="perk-row">
-              {PERKS.map((p, i) =>
-                p.group === 'ability' ? (
-                  <PerkTile key={p.id} def={p} index={i} selected={sel.kind === 'perk' && sel.id === p.id} onSelect={() => setSel({ kind: 'perk', id: p.id })} />
-                ) : null
-              )}
-            </div>
-          </section>
-        </div>
-
-        <aside className="sk-detail" aria-live="polite">
-          {sel.kind === 'unlock' ? (
-            <UnlockDetail def={UNLOCK_BY_ID[sel.id]} />
-          ) : (
-            <PerkDetail def={PERKS[PERKS.findIndex((p) => p.id === sel.id)]} index={PERKS.findIndex((p) => p.id === sel.id)} />
-          )}
-          {import.meta.env.DEV && (
-            <>
-              <button className="link dev" onClick={() => devAdd(500)}>
-                {t('skills.devPoints')}
-              </button>
-              <button className="link dev" onClick={devReset}>
-                {t('skills.devReset')}
-              </button>
-            </>
-          )}
-        </aside>
+        )}
       </div>
     </div>
   )
