@@ -2,7 +2,9 @@
 // Les parties fixes (roche, charpente, socle, bobine) sont pré-rendues une fois par niveau ;
 // seules la lumière, les reflets et l'électricité sont dessinés à chaque image.
 import { TILE } from './config/constants'
-import { ARC_LIFE } from './fx'
+import { ARC_LIFE, ARC_STYLE_MAX, ARC_STYLE_OVERLOAD } from './fx'
+import { TESLA_BRANCHES, TESLA_CHAIN, TESLA_PLAIN_MAX, TESLA_STASIS } from './config/teslas'
+import type { Branch } from './config/turrets'
 import { drawGlow, drawWeb, hash01, overclockArcs } from './sprites'
 import type { Building, GameState } from './types'
 
@@ -502,12 +504,13 @@ export function drawGoldmine(ctx: CanvasRenderingContext2D, b: Building, time: n
 
 /** Couleur de la décharge par niveau : bleu glacier, bleu électrique, violet plasma. */
 const TESLA_ACCENT = ['#81d4fa', '#40c4ff', '#b388ff']
+const teslaAccent = (level: number, branch: Branch): string => (branch === 0 ? TESLA_ACCENT[level - 1] : TESLA_BRANCHES[branch].accent)
 /** Centre du tore : les arcs partent de là (update.ts : cy - 14). */
 const TORUS_Y = -14
 
-function teslaBody(level: number): HTMLCanvasElement {
-  return cached(`tesla:${level}`, 52, 56, 26, 32, (g) => {
-    const accent = TESLA_ACCENT[level - 1]
+function teslaBody(level: number, branch: Branch): HTMLCanvasElement {
+  return cached(`tesla:${level}:${branch}`, 52, 56, 26, 32, (g) => {
+    const accent = teslaAccent(level, branch)
     const coilTop = -8.5
 
     // Ombre au sol
@@ -588,7 +591,7 @@ function teslaBody(level: number): HTMLCanvasElement {
         g.fillRect(cx - 2.6, top, 5.2, 6.4 - top)
         oval(g, cx, 6.4, 2.6, 1, '#16212a')
         // Bague de couleur et dessus
-        g.fillStyle = level >= 3 ? '#e0a81e' : accent
+        g.fillStyle = level >= 3 && branch === 0 ? '#e0a81e' : accent
         g.globalAlpha = 0.85
         g.fillRect(cx - 2.6, top + 2, 5.2, 0.9)
         g.globalAlpha = 1
@@ -692,7 +695,7 @@ function teslaBody(level: number): HTMLCanvasElement {
     g.stroke()
     // Liseré de couleur (niveau 2+) et sphère de décharge au sommet (niveau 3)
     if (level >= 2) {
-      g.strokeStyle = level >= 3 ? '#ffd54a' : accent
+      g.strokeStyle = level >= 3 && branch === 0 ? '#ffd54a' : accent
       g.globalAlpha = 0.7
       g.lineWidth = 0.6
       g.beginPath()
@@ -717,10 +720,12 @@ function boltPath(ctx: CanvasRenderingContext2D, x0: number, y0: number, x1: num
 }
 
 /** Tesla : socle blindé, bobine de cuivre sur isolateurs, tore d'aluminium qui crépite (plus fort juste après une décharge). */
-export function drawTesla(ctx: CanvasRenderingContext2D, b: Building, time: number): void {
+export function drawTesla(ctx: CanvasRenderingContext2D, b: Pick<Building, 'col' | 'row' | 'level' | 'branch' | 'recoil' | 'web' | 'boost'>, time: number): void {
   const level = Math.max(1, Math.min(3, b.level))
+  /** 0 sans branche, puis 1 à 3 (niveaux 4 à 6) : la machine s'emballe. */
+  const rank = b.branch === 0 ? 0 : Math.max(1, b.level - TESLA_PLAIN_MAX)
   const webbed = b.web > 0
-  const accent = webbed ? '#b0bec5' : TESLA_ACCENT[level - 1]
+  const accent = webbed ? '#b0bec5' : teslaAccent(level, b.branch)
   const charge = webbed ? 0.3 : 1
   const pulse = 0.5 + 0.5 * Math.sin(time * 5 + b.col + b.row)
   const flash = b.recoil
@@ -734,7 +739,7 @@ export function drawTesla(ctx: CanvasRenderingContext2D, b: Building, time: numb
     ctx.restore()
   }
 
-  ctx.drawImage(teslaBody(level), -26, -32, 52, 56)
+  ctx.drawImage(teslaBody(level, b.branch), -26, -32, 52, 56)
 
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
@@ -761,12 +766,42 @@ export function drawTesla(ctx: CanvasRenderingContext2D, b: Building, time: numb
   drawGlow(ctx, 0, TORUS_Y, 15 + flash * 12, accent, (0.22 + 0.14 * pulse + 0.6 * flash) * charge)
   ctx.restore()
 
+  if (rank > 0) {
+    ctx.save()
+    ctx.globalCompositeOperation = 'lighter'
+    ctx.strokeStyle = accent
+    if (b.branch === TESLA_CHAIN) {
+      // Satellites qui tournent autour du tore : un de plus par niveau
+      for (let i = 0; i <= rank; i++) {
+        const a = time * 2.2 + (i * TAU) / (rank + 1)
+        drawGlow(ctx, Math.cos(a) * 17, TORUS_Y + Math.sin(a) * 7, 5, accent, 0.8 * charge)
+        drawGlow(ctx, Math.cos(a) * 17, TORUS_Y + Math.sin(a) * 7, 2, '#ffffff', charge)
+      }
+    } else if (b.branch === TESLA_STASIS) {
+      // Anneaux qui se dilatent au sol : un de plus par niveau
+      ctx.lineWidth = 1.4
+      for (let i = 0; i < rank; i++) {
+        const k = (time * 0.6 + i / rank) % 1
+        ctx.globalAlpha = (1 - k) * 0.75 * charge
+        ctx.beginPath()
+        ctx.ellipse(0, 9, 8 + k * 15, (8 + k * 15) * 0.5, 0, 0, TAU)
+        ctx.stroke()
+      }
+    } else {
+      // Cœur en fusion au sommet, de plus en plus gros
+      const r = 8 + rank * 2 + 2 * Math.sin(time * 9)
+      drawGlow(ctx, 0, TORUS_Y - 3, r, '#ff3d00', 0.7 * charge)
+      drawGlow(ctx, 0, TORUS_Y - 3, r * 0.5, '#fff3c4', 0.9 * charge)
+    }
+    ctx.restore()
+  }
+
   // Effluves : petits éclairs qui rampent depuis le tore, plus nombreux et plus longs après une décharge
   if (!webbed) {
     const rx = level >= 3 ? 12.2 : 11
     const ry = level >= 3 ? 5.4 : 5
     const frame = Math.floor(time * 16)
-    const count = level + 1 + (flash > 0.25 ? 3 : 0)
+    const count = level + rank + 1 + (flash > 0.25 ? 3 : 0)
     ctx.save()
     ctx.globalCompositeOperation = 'lighter'
     ctx.lineCap = 'round'
@@ -809,6 +844,14 @@ export function drawTesla(ctx: CanvasRenderingContext2D, b: Building, time: numb
   ctx.restore()
 }
 
+/** Couleurs d'un arc selon son style (voir `zap`) : halo, trait, ramifications, impact. */
+const ARC_COLORS = [
+  ['#40c4ff', '#81d4fa', '#b3e5fc', '#81d4fa'],
+  ['#d500f9', '#ea80fc', '#f3c4ff', '#ea80fc'],
+  ['#1de9b6', '#64ffda', '#d0fff4', '#64ffda'],
+  ['#ff3d00', '#ff9e40', '#ffe0b2', '#ff7043']
+] as const
+
 /** Éclairs en zigzag entre la Tesla et les ennemis touchés : halo large, trait vif, ramifications. */
 export function drawArcs(ctx: CanvasRenderingContext2D, state: GameState): void {
   if (state.arcs.length === 0) return
@@ -822,14 +865,17 @@ export function drawArcs(ctx: CanvasRenderingContext2D, state: GameState): void 
     const { pts } = arc
     const k = Math.max(0, Math.min(1, arc.life / ARC_LIFE))
     const seed = frame * 17 + n * 101
+    const [halo, beam, branches, impact] = ARC_COLORS[Math.max(0, Math.min(ARC_STYLE_OVERLOAD, arc.style))]
+    // Le rayon de la surcharge s'épaissit avec sa charge
+    const thick = 1 + (1.4 * Math.max(0, arc.style - ARC_STYLE_OVERLOAD)) / (ARC_STYLE_MAX - ARC_STYLE_OVERLOAD)
     ctx.beginPath()
     for (let i = 2; i + 1 < pts.length; i += 2) {
       const len = Math.hypot(pts[i] - pts[i - 2], pts[i + 1] - pts[i - 1])
       boltPath(ctx, pts[i - 2], pts[i - 1], pts[i], pts[i + 1], seed + i * 13, 14, Math.max(4, Math.round(len / 14)))
     }
-    for (const [color, w, a] of [['rgba(64, 196, 255, 1)', 9, 0.18], ['rgba(129, 212, 250, 1)', 4, 0.5], ['#ffffff', 1.6, 1]] as const) {
+    for (const [color, w, a] of [[halo, 9, 0.18], [beam, 4, 0.5], ['#ffffff', 1.6, 1]] as const) {
       ctx.strokeStyle = color
-      ctx.lineWidth = w
+      ctx.lineWidth = w * thick
       ctx.globalAlpha = a * k
       ctx.stroke()
     }
@@ -842,13 +888,13 @@ export function drawArcs(ctx: CanvasRenderingContext2D, state: GameState): void 
       const a = h * TAU
       boltPath(ctx, mx, my, mx + Math.cos(a) * (8 + h * 10), my + Math.sin(a) * (8 + h * 10), seed + i * 5.1, 5, 3)
     }
-    ctx.strokeStyle = '#b3e5fc'
+    ctx.strokeStyle = branches
     ctx.lineWidth = 0.9
     ctx.globalAlpha = 0.7 * k
     ctx.stroke()
     // Éclat au point d'impact de chaque ennemi
     ctx.globalAlpha = 1
-    for (let i = 2; i + 1 < pts.length; i += 2) drawGlow(ctx, pts[i], pts[i + 1], 10, '#81d4fa', 0.55 * k)
+    for (let i = 2; i + 1 < pts.length; i += 2) drawGlow(ctx, pts[i], pts[i + 1], 10 * thick, impact, 0.55 * k)
   }
   ctx.restore()
 }

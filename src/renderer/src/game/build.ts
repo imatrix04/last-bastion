@@ -12,8 +12,9 @@ import { floating } from '../i18n'
 import { addText, burst, ring, smoke, sparks, repaired, upgraded, wallBuilt, turretBuilt, spikesBuilt } from './fx'
 import { buildingAt, distToRect, idx, isBaseCell } from './grid'
 import { PERK_INDEX, buildUnlocked, spikeCap, turretCap } from './config/progress'
-import { branchUnlocked, investedCost, levelSpec, maxHpOf, nextUpgrade } from './stats'
-import { TURRET_BRANCHES, TURRET_PLAIN_MAX, type Branch } from './config/turrets'
+import { awaitsBranch, branchCost, branchUnlocked, investedCost, levelSpec, maxHpOf, nextUpgrade } from './stats'
+import type { Branch } from './config/turrets'
+import { TESLA_OVERLOAD } from './config/teslas'
 import { T_ROCK, T_WATER, terrainAt } from './terrain'
 import { STAT } from './runstats'
 import type { Building, GameState, Player } from './types'
@@ -142,13 +143,15 @@ export function placeBuilding(state: GameState, kind: BuildKind, col: number, ro
 
 /**
  * Passe un bâtiment au niveau supérieur sans contrôle ni paiement.
- * `branch` ne sert que pour le passage à la spécialisation (niveau 4) d'une tourelle.
+ * `branch` ne sert que pour le passage à la spécialisation (niveau 4) d'une tourelle ou d'une Tesla.
  */
 export function upgradeBuilding(state: GameState, b: Building, branch: Branch = 0): void {
   const ratio = b.maxHp > 0 ? b.hp / b.maxHp : 1
-  if (b.kind === 'turret' && b.level === TURRET_PLAIN_MAX) {
+  if (awaitsBranch(b)) {
     if (branch === 0) return
     b.branch = branch
+    // La Surcharge choisit toujours le plus costaud : le mode de ciblage ne la concerne plus.
+    if (b.kind === 'tesla' && branch === TESLA_OVERLOAD) b.targeting = 0
   }
   b.level += 1
   b.maxHp = maxHpOf(b.kind, b.level, b.branch)
@@ -278,8 +281,8 @@ export function actPlace(state: GameState, p: Player, press: boolean): boolean {
 }
 
 /**
- * Améliore le bâtiment ciblé. Pour une tourelle de niveau 3 rien n'est dépensé : on demande à l'interface
- * de proposer le choix de branche (`state.choice`), puis `applyTurretBranch` conclut.
+ * Améliore le bâtiment ciblé. Pour une tourelle ou une Tesla de niveau 3 rien n'est dépensé : on demande à l'interface
+ * de proposer le choix de branche (`state.choice`), puis `applyBranch` conclut.
  */
 export function actUpgrade(state: GameState, p: Player): boolean {
   const { col, row } = buildTarget(p)
@@ -310,7 +313,7 @@ export function actUpgrade(state: GameState, p: Player): boolean {
     return false
   }
   if (next.mode === 'choice') {
-    state.choice = { player: p.id, col, row }
+    state.choice = { kind: b.kind === 'tesla' ? 'tesla' : 'turret', player: p.id, col, row }
     return true
   }
   p.gold -= next.cost
@@ -321,16 +324,16 @@ export function actUpgrade(state: GameState, p: Player): boolean {
 }
 
 /**
- * Passe une tourelle de niveau 3 au niveau 4 avec la branche choisie. `player` : celui qui demande ;
- * il doit avoir débloqué la branche et être à portée de la tourelle.
+ * Passe une tourelle ou une Tesla de niveau 3 au niveau 4 avec la branche choisie. `player` : celui qui demande ;
+ * il doit avoir débloqué la branche et être à portée du bâtiment.
  */
-export function applyTurretBranch(state: GameState, col: number, row: number, branch: Branch, player: Player): boolean {
-  if (branch !== 1 && branch !== 2) return false
+export function applyBranch(state: GameState, col: number, row: number, branch: Branch, player: Player): boolean {
+  if (branch === 0) return false
   const b = buildingAt(state, col, row)
-  if (!b || b.kind !== 'turret' || b.level !== TURRET_PLAIN_MAX || b.owner !== player.id) return false
-  if (!branchUnlocked(player.unlocks, branch)) return false
+  if (!b || !awaitsBranch(b) || b.owner !== player.id) return false
+  if (!branchUnlocked(player.unlocks, b.kind, branch)) return false
   if (Math.hypot(player.x - (col + 0.5) * TILE, player.y - (row + 0.5) * TILE) > PICK_REACH * TILE) return false
-  const cost = TURRET_BRANCHES[branch].levels[0].cost
+  const cost = branchCost(b.kind, branch)
   if (player.gold < cost) {
     addText(state, (col + 0.5) * TILE, (row + 0.5) * TILE - 20, floating('float.noGold'), '#ff8a65')
     return false
@@ -357,6 +360,10 @@ export function actToggleTarget(state: GameState, p: Player): boolean {
   }
   if (b.owner !== p.id) {
     addText(state, (col + 0.5) * TILE, (row + 0.5) * TILE - 20, floating('float.owner', b.owner + 1), '#b0bec5')
+    return false
+  }
+  if (b.kind === 'tesla' && b.branch === TESLA_OVERLOAD) {
+    addText(state, (col + 0.5) * TILE, (row + 0.5) * TILE - 28, floating('float.targetStrongest'), '#ffab91')
     return false
   }
   if (b.kind === 'barricade') {

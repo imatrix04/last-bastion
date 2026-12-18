@@ -50,6 +50,7 @@ export function createState(playerCount: 1 | 2, loadouts: Loadout[] = [], seed =
     eventAge: 0,
     eventShown: null,
     eventLevel: 0,
+    strikeCd: 0,
     flowDirty: true,
     stats: newStats(),
     waveTotal: 0,

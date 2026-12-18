@@ -9,7 +9,7 @@ import { buildingAt, idx, inBounds } from './grid'
 import { INTERP_DELAY, buildKindAt, enemyKindAt, type Snap } from './config/netproto'
 import { KILL_KINDS } from './config/progress'
 import { maxLevelOf, maxHpOf, nextUpgrade, playerStats, turretStats } from './stats'
-import { TURRET_PLAIN_MAX, type Branch } from './config/turrets'
+import type { Branch } from './config/turrets'
 import type { Bullet, ChoiceRequest, Enemy, GameState, HudState } from './types'
 import { EVENT_KINDS, advanceEvent } from './events'
 import { advanceWebs, decayBuildingFx, movePlayer, turretTarget } from './update'
@@ -137,7 +137,7 @@ export class ClientView {
       if (!kind || !inBounds(col, row)) continue
       const i = idx(col, row)
       const level = Math.min(maxLevelOf(kind), Math.max(1, Math.round(rawLevel)))
-      const branch: Branch = rawBranch === 1 || rawBranch === 2 ? rawBranch : 0
+      const branch: Branch = rawBranch === 1 || rawBranch === 2 || (rawBranch === 3 && kind === 'tesla') ? rawBranch : 0
       const old = previous[i]
       const same = old && old.kind === kind
       st.grid[i] = {
@@ -190,7 +190,7 @@ export class ClientView {
           blast(st, ev[1], ev[2], ev[3])
           break
         case 'z':
-          zap(st, ev.slice(1) as number[])
+          zap(st, ev.slice(2) as number[], ev[1])
           break
         case 'w':
           webShot(st, ev[1], ev[2], ev[3], ev[4], -1, -1, ev[5] === 1)
@@ -226,7 +226,7 @@ export class ClientView {
   }
 
   /**
-   * Si le joueur local vise une tourelle de niveau 3 qu'il peut s'offrir, l'interface doit proposer le choix de branche
+   * Si le joueur local vise une tourelle ou une Tesla de niveau 3 qu'il peut s'offrir, l'interface doit proposer le choix de branche
    * (le pop-up est de son côté ; l'hôte ne reçoit que sa décision).
    */
   choiceRequest(): ChoiceRequest | null {
@@ -234,10 +234,10 @@ export class ClientView {
     const { col, row } = buildTarget(p)
     if (tooFar(p, col, row)) return null
     const b = buildingAt(this.state, col, row)
-    if (!b || b.kind !== 'turret' || b.level !== TURRET_PLAIN_MAX || b.owner !== LOCAL_ID) return null
+    if (!b || b.owner !== LOCAL_ID) return null
     const next = nextUpgrade(b, p.unlocks)
-    if (!next || next.locked || p.gold < next.cost) return null
-    return { player: LOCAL_ID, col, row }
+    if (!next || next.mode !== 'choice' || next.locked || p.gold < next.cost) return null
+    return { kind: b.kind === 'tesla' ? 'tesla' : 'turret', player: LOCAL_ID, col, row }
   }
 
   /** Position à envoyer à l'hôte (au plus 30 fois par seconde en mouvement, plus une dernière à l'arrêt), sinon null. */
@@ -379,6 +379,7 @@ export class ClientView {
       e.cast = (ra[6] & 4) !== 0 ? 0.1 : 0
       e.burnT = (ra[6] & 8) !== 0 ? 1 : 0
       e.chillT = (ra[6] & 32) !== 0 ? 1 : 0
+      e.stunT = (ra[6] & 64) !== 0 ? 1 : 0
       // Bond : l'invité ne connaît que l'état « en l'air », affiché à mi-hauteur
       e.jump = (ra[6] & 16) !== 0 ? 0.3 : 0
       e.jumpDur = 0.6

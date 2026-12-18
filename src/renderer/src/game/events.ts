@@ -1,4 +1,4 @@
-import { EVENTS, type EventKind } from './config/config'
+import { EVENTS, FOG, type EventKind, type EventMods } from './config/config'
 import { BASE, TILE } from './config/constants'
 import type { Enemy, GameState } from './types'
 
@@ -21,15 +21,15 @@ export function advanceEvent(state: GameState, dt: number): void {
   if (state.eventLevel <= 0 && !state.event) state.eventShown = null
 }
 
-/** Bonus de l'événement en cours (×1 sans événement). */
-export function eventMods(state: GameState): { mobSpeed: number; turretDamage: number } {
-  if (!state.event) return { mobSpeed: 1, turretDamage: 1 }
-  const def = EVENTS.list[state.event]
-  return { mobSpeed: def.mobSpeed, turretDamage: def.turretDamage }
-}
+const NEUTRAL: EventMods = { mobSpeed: 1, mobDamage: 1, mobCount: 1, reward: 1, playerSpeed: 1, turretDamage: 1, teslaDamage: 1, fireRate: 1 }
 
-const sight = (state: GameState): { player: number; turret: number; base: number } | null =>
-  state.event === 'fog' ? EVENTS.list.fog.sight : null
+/** Multiplicateurs complets de chaque événement, préparés une fois (lus à chaque pas pour chaque monstre). */
+const MODS = Object.fromEntries(EVENT_KINDS.map((k) => [k, { ...NEUTRAL, ...EVENTS.list[k].mods }])) as Record<EventKind, EventMods>
+
+/** Multiplicateurs de l'événement en cours (×1 sans événement). */
+export const eventMods = (state: GameState): EventMods => (state.event ? MODS[state.event] : NEUTRAL)
+
+const sight = (state: GameState): typeof FOG.sight | null => (state.event === 'fog' ? FOG.sight : null)
 
 /** Rayon dans lequel un joueur voit les monstres (illimité sans brouillard). */
 export function playerSight(state: GameState): number {
@@ -60,7 +60,7 @@ export interface Light {
 
 /** Sources de lumière qui percent le brouillard : joueurs, tourelles, forteresse. */
 export function lightSources(state: GameState): Light[] {
-  const s = sight(state) ?? EVENTS.list.fog.sight
+  const s = sight(state) ?? FOG.sight
   const out: Light[] = [{ x: (BASE.col + BASE.cols / 2) * TILE, y: (BASE.row + BASE.rows / 2) * TILE, r: s.base }]
   for (const p of state.players) out.push({ x: p.x, y: p.y, r: s.player })
   for (const f of state.flares) out.push({ x: f.x, y: f.y, r: f.r })

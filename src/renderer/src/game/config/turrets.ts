@@ -11,8 +11,13 @@
  */
 import { TURRET_BRANCH_CONFIG, TURRET_COSTS, TURRET_EVOLVE_AT, TURRET_LEVELS_PLAIN } from './config'
 
-/** Spécialisation d'une tourelle (à partir du niveau 4) : 0 = aucune, 1 = double canons, 2 = canon lourd. */
-export type Branch = 0 | 1 | 2
+/**
+ * Spécialisation (à partir du niveau 4), 0 = aucune.
+ * Tourelle : 1 = double canons, 2 = canon lourd · Tesla : 1 = arc en chaîne, 2 = stase, 3 = surcharge (voir teslas.ts).
+ */
+export type Branch = 0 | 1 | 2 | 3
+
+export const isTurretBranch = (b: Branch): b is 1 | 2 => b === 1 || b === 2
 
 export interface TurretStats {
   /** Dégâts par tir. */
@@ -70,14 +75,14 @@ export const TURRET_BASE_MAX_LEVEL = TURRET_EVOLVE_LEVEL - 1
 export type TurretForm = 'basic' | 'double' | 'minigun' | 'heavy' | 'explosive'
 
 export function turretForm(level: number, branch: Branch): TurretForm {
-  if (branch === 0 || level <= TURRET_PLAIN_MAX) return 'basic'
+  if (!isTurretBranch(branch) || level <= TURRET_PLAIN_MAX) return 'basic'
   const evolved = level >= TURRET_EVOLVE_LEVEL
   return branch === 1 ? (evolved ? 'minigun' : 'double') : evolved ? 'explosive' : 'heavy'
 }
 
 /** Statistiques et prix d'un niveau. `branch` ne compte qu'à partir du niveau 4. */
 export function turretLevel(level: number, branch: Branch): TurretLevel {
-  if (level > TURRET_PLAIN_MAX && branch !== 0) {
+  if (level > TURRET_PLAIN_MAX && isTurretBranch(branch)) {
     const levels = TURRET_BRANCHES[branch].levels
     return levels[Math.min(levels.length, level - TURRET_PLAIN_MAX) - 1]
   }

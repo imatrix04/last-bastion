@@ -22,6 +22,7 @@
  */
 import type { EnemyDef, EnemyKind, SpikeLevel, WallTier } from './constants'
 import type { TurretBranchDef, TurretLevel } from './turrets'
+import type { TeslaBranchDef, TeslaTier } from './teslas'
 
 // ───────────────────────────────────────────────────────────── 1. PARTIE
 
@@ -250,11 +251,57 @@ export const GOLDMINE_LIVE_PERIOD = 30
  * damage : dégâts sur le premier · fireRate : décharges par seconde · range : portée (px) ·
  * targets : ennemis touchés au maximum · jump : distance d'un saut (px) · falloff : dégâts conservés à chaque saut.
  */
-export const TESLA_TIERS = [
+export const TESLA_TIERS: readonly TeslaTier[] = [
   { nameKey: 'tier.tesla1', cost: 250, hp: 160, breakCost: 8, damage: 25, fireRate: 0.9, range: 160, targets: 3, jump: 80, falloff: 0.7, debris: '#78909c' },
   { nameKey: 'tier.tesla2', cost: 380, hp: 250, breakCost: 11, damage: 45, fireRate: 1.0, range: 175, targets: 4, jump: 90, falloff: 0.72, debris: '#90a4ae' },
   { nameKey: 'tier.tesla3', cost: 620, hp: 380, breakCost: 14, damage: 72, fireRate: 1.1, range: 190, targets: 5, jump: 100, falloff: 0.75, debris: '#b39ddb' }
-] as const
+]
+
+/** Branches de la Tesla, niveaux 4 à 6 : 1 = arc en chaîne (foule), 2 = stase (paralyse), 3 = surcharge (une seule cible). */
+export const TESLA_BRANCH_CONFIG: Record<1 | 2 | 3, TeslaBranchDef> = {
+  1: {
+    nameKey: 'unlock.teslaChain.name',
+    blurbKey: 'tesla.branch.1.blurb',
+    levelKey: 'level.teslaChain',
+    accent: '#e040fb',
+    levels: [
+      { cost: 700, hp: 460, breakCost: 16, damage: 90, fireRate: 1.15, range: 200, targets: 6, jump: 110, falloff: 0.8, debris: '#b39ddb' },
+      { cost: 950, hp: 560, breakCost: 18, damage: 110, fireRate: 1.2, range: 210, targets: 7, jump: 115, falloff: 0.84, debris: '#b39ddb' },
+      { cost: 1300, hp: 680, breakCost: 20, damage: 135, fireRate: 1.25, range: 220, targets: 8, jump: 120, falloff: 0.88, debris: '#b39ddb' }
+    ]
+  },
+  2: {
+    nameKey: 'unlock.teslaStasis.name',
+    blurbKey: 'tesla.branch.2.blurb',
+    levelKey: 'level.teslaStasis',
+    accent: '#64ffda',
+    levels: [
+      { cost: 700, hp: 480, breakCost: 16, damage: 60, fireRate: 1.1, range: 195, targets: 5, jump: 105, falloff: 0.75, stun: 0.5, debris: '#80cbc4' },
+      { cost: 950, hp: 600, breakCost: 18, damage: 70, fireRate: 1.1, range: 205, targets: 5, jump: 110, falloff: 0.75, stun: 0.65, debris: '#80cbc4' },
+      { cost: 1300, hp: 740, breakCost: 20, damage: 80, fireRate: 1.1, range: 215, targets: 6, jump: 115, falloff: 0.75, stun: 0.8, debris: '#80cbc4' }
+    ]
+  },
+  3: {
+    nameKey: 'unlock.teslaOverload.name',
+    blurbKey: 'tesla.branch.3.blurb',
+    levelKey: 'level.teslaOverload',
+    accent: '#ff7043',
+    levels: [
+      { cost: 750, hp: 440, breakCost: 16, damage: 24, fireRate: 5, range: 200, targets: 1, jump: 0, falloff: 1, rampMax: 4, debris: '#ffab91' },
+      { cost: 1000, hp: 540, breakCost: 18, damage: 32, fireRate: 5, range: 210, targets: 1, jump: 0, falloff: 1, rampMax: 4, debris: '#ffab91' },
+      { cost: 1400, hp: 660, breakCost: 20, damage: 42, fireRate: 5, range: 220, targets: 1, jump: 0, falloff: 1, rampMax: 4, debris: '#ffab91' }
+    ]
+  }
+}
+
+/**
+ * Stase : après une paralysie, un monstre ne peut plus être paralysé pendant `immunity` secondes (toutes Tesla confondues).
+ * Les boss ne sont jamais paralysés, seulement ralentis de `bossSlow` (0,4 = -40 %) pendant la même durée.
+ */
+export const STASIS = { immunity: 1.5, bossSlow: 0.4 }
+
+/** Surcharge : secondes sur la même cible pour atteindre le multiplicateur `rampMax` (à cadence normale). */
+export const OVERLOAD = { rampSeconds: 3 }
 
 // ───────────────────────────────────────────────────────────── 7. TECHNOLOGIES
 
@@ -306,7 +353,22 @@ export const JUMP_CONFIG = {
 
 // ───────────────────────────────────────────────────────────── 7 bis. ÉVÉNEMENTS ALÉATOIRES
 
-export type EventKind = 'fog'
+export type EventKind = 'fog' | 'bloodmoon' | 'storm' | 'blizzard' | 'goldrush'
+
+/** Multiplicateurs appliqués pendant un événement (×1 par défaut). */
+export interface EventMods {
+  /** Monstres : vitesse, dégâts, nombre (hors boss), or rapporté. */
+  mobSpeed: number
+  mobDamage: number
+  mobCount: number
+  reward: number
+  /** Vitesse de déplacement des joueurs. */
+  playerSpeed: number
+  /** Tourelles et Tesla : dégâts par tir, cadence de tir. `teslaDamage` s'ajoute à `turretDamage` pour les Tesla. */
+  turretDamage: number
+  teslaDamage: number
+  fireRate: number
+}
 
 export interface EventDef {
   /** Clés de traduction (i18n) : nom et phrase affichée à l'arrivée de l'événement. */
@@ -316,23 +378,19 @@ export interface EventDef {
   accent: string
   /** Voile de couleur posé sur toute la scène pendant l'événement. */
   tint: string
-  /** Couleur de la brume (sans transparence : « r, g, b »). */
-  fogRgb: string
-  /** Bonus aux monstres : multiplicateur de vitesse. */
-  mobSpeed: number
-  /** Bonus aux tourelles : multiplicateur de dégâts par tir. */
-  turretDamage: number
-  /** Rayons de visibilité (px) : autour de chaque joueur, de chaque tourelle et de la forteresse. */
-  sight: { player: number; turret: number; base: number }
+  /** Seulement ce qui change par rapport à une vague normale. */
+  mods: Partial<EventMods>
 }
 
 /**
  * Événements aléatoires : au début d'une vague (à partir de `from`), un événement peut survenir avec la probabilité `chance`.
  * Il dure toute la vague. `fadeSeconds` : durée de l'apparition / disparition des effets visuels.
  *
- * Brouillard : seuls les monstres éclairés (près d'un joueur, d'une tourelle ou de la forteresse) sont visibles.
- * Un joueur ne tire que sur ce qu'il voit ; une tourelle ne tire que sur un monstre qu'elle voit
- * (dans son rayon de visibilité) ou que l'un des joueurs voit. En contrepartie : monstres plus rapides, tourelles plus puissantes.
+ * Brouillard : seuls les monstres éclairés (près d'un joueur, d'une tourelle ou de la forteresse) sont visibles (voir FOG).
+ * Lune de sang : monstres plus rapides et plus violents, mais ils rapportent plus d'or.
+ * Orage : la foudre tombe sur les monstres, parfois sur un bâtiment (voir STORM) ; les Tesla sont surchargées.
+ * Blizzard : tout le monde est ralenti, les monstres surtout ; les armes tirent moins vite.
+ * Ruée vers l'or : plus de monstres, et beaucoup plus d'or.
  */
 export const EVENTS: { from: number; chance: number; fadeSeconds: number; bannerSeconds: number; list: Record<EventKind, EventDef> } = {
   from: 3,
@@ -345,12 +403,54 @@ export const EVENTS: { from: number; chance: number; fadeSeconds: number; banner
       taglineKey: 'event.fog.tagline',
       accent: '#b0bec5',
       tint: 'rgba(110, 140, 165, 0.14)',
-      fogRgb: '150, 168, 184',
-      mobSpeed: 1.20,
-      turretDamage: 1.25,
-      sight: { player: 200, turret: 100, base: 140 }
+      mods: { mobSpeed: 1.2, turretDamage: 1.25 }
+    },
+    bloodmoon: {
+      nameKey: 'event.bloodmoon.name',
+      taglineKey: 'event.bloodmoon.tagline',
+      accent: '#ff5252',
+      tint: 'rgba(150, 10, 20, 0.16)',
+      mods: { mobSpeed: 1.1, mobDamage: 1.3, reward: 1.5 }
+    },
+    storm: {
+      nameKey: 'event.storm.name',
+      taglineKey: 'event.storm.tagline',
+      accent: '#81d4fa',
+      tint: 'rgba(15, 25, 60, 0.28)',
+      mods: { teslaDamage: 1.5 }
+    },
+    blizzard: {
+      nameKey: 'event.blizzard.name',
+      taglineKey: 'event.blizzard.tagline',
+      accent: '#e1f5fe',
+      tint: 'rgba(200, 228, 255, 0.16)',
+      mods: { mobSpeed: 0.7, playerSpeed: 0.85, fireRate: 0.8 }
+    },
+    goldrush: {
+      nameKey: 'event.goldrush.name',
+      taglineKey: 'event.goldrush.tagline',
+      accent: '#ffd54a',
+      tint: 'rgba(255, 190, 40, 0.09)',
+      mods: { mobCount: 1.35, reward: 1.75 }
     }
   }
+}
+
+/** Brouillard : couleur de la brume (« r, g, b ») et rayons de visibilité (px) autour de chaque joueur, tourelle et de la forteresse. */
+export const FOG = {
+  rgb: '150, 168, 184',
+  sight: { player: 200, turret: 100, base: 140 }
+}
+
+/** Orage : la foudre tombe à intervalle aléatoire (s), tant qu'il y a des monstres. */
+export const STORM = {
+  interval: [1.2, 2.6],
+  /** Dégâts aux monstres dans le rayon (px) ; ils augmentent avec les vagues comme les PV d'un Rôdeur. */
+  damage: 60,
+  radius: 65,
+  /** Probabilité de toucher un bâtiment au lieu d'un monstre, et part de ses PV max perdue. */
+  buildingChance: 0.2,
+  buildingDamage: 0.15
 }
 
 // ───────────────────────────────────────────────────────────── 8. COMPÉTENCES
@@ -368,6 +468,9 @@ export const UNLOCK_COST = {
   explosive: 1000,
   goldmine: 500,
   tesla: 800,
+  teslaChain: 1350,
+  teslaStasis: 1000,
+  teslaOverload:1200
 }
 
 /**

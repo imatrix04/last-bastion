@@ -20,10 +20,10 @@ import {
 } from './config/constants'
 import { fmtGold, shareGold } from './economy'
 import { activateAbility, activeBurn, tickAbilities, tickFlares } from './abilities'
-import { ABILITY_CONFIG, EXPLOSION, GOLDMINE_LIVE_PERIOD, MINIGUN, PLAYER_AIM, WAVES } from './config/config'
+import { ABILITY_CONFIG, EXPLOSION, GOLDMINE_LIVE_PERIOD, MINIGUN, OVERLOAD, PLAYER_AIM, STASIS, STORM, WAVES, type EventKind } from './config/config'
 import { CONTROLS, DEV_ENABLED, DEV_GOLD_PER_SEC, DEV_REWARD_MULT, DEV_TOGGLE, SKIP_WAVE, type InputLike } from './config/controls'
 import { floating } from '../i18n'
-import { addText, blast, burst, creatureDied, decal, heavyImpact, muzzle, ring, smoke, sounds, sparks, updateFx, webShot, zap } from './fx'
+import { ARC_STYLE_MAX, ARC_STYLE_OVERLOAD, addText, blast, burst, creatureDied, decal, heavyImpact, muzzle, ring, smoke, sounds, sparks, updateFx, webShot, zap } from './fx'
 import { distToRect, idx, isBaseCell, isSolidCell, resolveTiles } from './grid'
 import { terrainSpeed } from './terrain'
 import { STAT } from './runstats'
@@ -32,8 +32,9 @@ import { computeFlow, nextCell, nextCellAir } from './pathing'
 import { buildUnlocked, killIndex } from './config/progress'
 import { fireRateMult, isWeapon, playerStats, goldmineStats, spikeStats, teslaStats, tierOf, turretStats } from './stats'
 import { turretForm } from './config/turrets'
+import { TESLA_OVERLOAD, type TeslaStats } from './config/teslas'
 import type { Building, Enemy, GameState, Player } from './types'
-import { composeWave, createEnemy, damageScale, pickGates, spawnEnemy, spawnInterval } from './waves'
+import { composeWave, createEnemy, damageScale, hpScale, pickGates, spawnEnemy, spawnInterval } from './waves'
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v))
 
@@ -53,6 +54,7 @@ export function step(state: GameState, dt: number, input: InputLike): void {
   updatePlayers(state, dt, input)
   updateWaves(state, dt, input)
   advanceEvent(state, dt)
+  updateStorm(state, dt)
   tickFlares(state, dt)
   if (state.flowDirty) computeFlow(state)
   updateEnemies(state, dt)
@@ -201,7 +203,7 @@ function damageEnemy(state: GameState, e: Enemy, amount: number, src: number): v
 
 /** Couleur des éclats d'un bâtiment : bois, pierre ou métal. */
 function debrisColor(b: Building): string {
-  return tierOf(b.kind, b.level)?.debris ?? '#78909c'
+  return tierOf(b.kind, b.level, b.branch)?.debris ?? '#78909c'
 }
 
 function damageBuilding(state: GameState, b: Building, amount: number): void {
@@ -239,7 +241,7 @@ export function movePlayer(state: GameState, p: Player, ix: number, iy: number, 
   const oy = p.y
   if (ix !== 0 || iy !== 0) {
     const len = Math.hypot(ix, iy)
-    const speed = playerStats(p.perks).speed * terrainSpeed(state, p.x, p.y)
+    const speed = playerStats(p.perks).speed * terrainSpeed(state, p.x, p.y) * eventMods(state).playerSpeed
     p.x += (ix / len) * speed * dt
     p.y += (iy / len) * speed * dt
     if (iy === 0) {
@@ -421,15 +423,64 @@ function chainWave(state: GameState, bonus: number): void {
   startWave(state)
 }
 
-function startWave(state: GameState): void {
+function startWave(state: GameState, forced?: EventKind): void {
   state.wave += 1
-  state.spawnQueue = composeWave(state.wave, state.playerCount)
+  setEvent(state, forced ?? rollEvent(state.wave))
+  state.spawnQueue = composeWave(state.wave, state.playerCount, eventMods(state).mobCount)
   state.waveTotal = state.spawnQueue.length
   state.waveStart = state.time
-  state.event = rollEvent(state.wave)
   // Départs décalés pour que les entrées ne crachent pas toutes au même instant.
   state.gateTimers = state.gates.map((_, i) => 0.5 + i * 0.12)
   state.phase = 'combat'
+}
+
+function setEvent(state: GameState, kind: EventKind | null): void {
+  state.event = kind
+  // L'annonce s'affiche aussi quand un événement en suit un autre sans pause (vagues enchaînées).
+  state.eventAge = 0
+  state.strikeCd = STORM.interval[1]
+}
+
+/** Orage : un éclair frappe un monstre au hasard (et ses voisins), ou parfois un bâtiment. */
+function updateStorm(state: GameState, dt: number): void {
+  if (state.event !== 'storm' || state.enemies.length === 0) return
+  state.strikeCd -= dt
+  if (state.strikeCd > 0) return
+  const [lo, hi] = STORM.interval
+  state.strikeCd = lo + Math.random() * (hi - lo)
+
+  const buildings = Math.random() < STORM.buildingChance ? state.grid.filter((b) => b !== null) : []
+  if (buildings.length > 0) {
+    const b = buildings[Math.floor(Math.random() * buildings.length)]
+    lightning(state, (b.col + 0.5) * TILE, (b.row + 0.5) * TILE)
+    damageBuilding(state, b, b.maxHp * STORM.buildingDamage)
+    return
+  }
+  const { x, y } = state.enemies[Math.floor(Math.random() * state.enemies.length)]
+  lightning(state, x, y)
+  const damage = STORM.damage * hpScale('grunt', state.wave)
+  for (const e of state.enemies) {
+    if (e.hp <= 0 || Math.hypot(e.x - x, e.y - y) > STORM.radius + e.radius) continue
+    // La foudre n'appartient à personne : elle ne compte dans aucune statistique de dégâts.
+    e.hp -= damage * (1 + (e.mark ?? 0))
+    e.flash = 0.08
+  }
+}
+
+/** Éclair qui tombe du ciel : un arc parti du haut de l'écran (y négatif, c'est ce qui déclenche le flash dans render.ts). */
+function lightning(state: GameState, x: number, y: number): void {
+  zap(state, [x + (Math.random() - 0.5) * 160, -20, x, y])
+  heavyImpact(state, x, y)
+  ring(state, x, y, '#b3e5fc', STORM.radius)
+  sparks(state, x, y, '#e1f5fe', 10, 240)
+  decal(state, x, y, '#120c08', 16)
+  state.shake = Math.min(1, state.shake + 0.15)
+}
+
+/** Outils de développement : déclenche un événement, sur la vague en cours ou en lançant la suivante. */
+export function devForceEvent(state: GameState, kind: EventKind): void {
+  if (state.phase === 'prep') startWave(state, kind)
+  else setEvent(state, kind)
 }
 
 /** Outils de développement (menu DEV) : saute à la vague n, en préparation de la suivante, sans ennemis. */
@@ -560,7 +611,7 @@ function spitterAbility(state: GameState, e: Enemy, dt: number): boolean {
     const b = state.grid[idx(e.webCol, e.webRow)]
     if (b && isWeapon(b.kind)) {
       const a = Math.atan2((e.webRow + 0.5) * TILE - e.y, (e.webCol + 0.5) * TILE - e.x)
-      webShot(state, e.x + Math.cos(a) * e.radius, e.y + Math.sin(a) * e.radius, (e.webCol + 0.5) * TILE, (e.webRow + 0.5) * TILE, e.webCol, e.webRow, true, SPIT.damage * damageScale(e.kind, state.wave))
+      webShot(state, e.x + Math.cos(a) * e.radius, e.y + Math.sin(a) * e.radius, (e.webCol + 0.5) * TILE, (e.webRow + 0.5) * TILE, e.webCol, e.webRow, true, SPIT.damage * damageScale(e.kind, state.wave) * eventMods(state).mobDamage)
     }
     return true
   }
@@ -652,7 +703,7 @@ function advanceJump(state: GameState, e: Enemy, dt: number): void {
 function strike(state: GameState, e: Enemy, target: Building | null, onBase: boolean): void {
   const def = ENEMIES[e.kind]
   e.attackCd = def.interval
-  const damage = def.damage * damageScale(e.kind, state.wave)
+  const damage = def.damage * damageScale(e.kind, state.wave) * eventMods(state).mobDamage
   if (onBase) hitBase(state, damage, e)
   else if (target) damageBuilding(state, target, damage)
 }
@@ -690,7 +741,10 @@ function updateEnemies(state: GameState, dt: number): void {
     const def = ENEMIES[e.kind]
     e.flash = Math.max(0, e.flash - dt)
     // Onde de givre : déplacement, attaque et capacités au ralenti. Fusée : plus de dégâts dans sa lumière.
-    const pace = (e.chillT ?? 0) > 0 ? 1 - (e.chillSlow ?? 0) : 1
+    const stunned = (e.stunT ?? 0) > 0
+    const pace = ((e.chillT ?? 0) > 0 ? 1 - (e.chillSlow ?? 0) : 1) * (stunned && isBossKind(e.kind) ? 1 - STASIS.bossSlow : 1)
+    if (stunned) e.stunT = Math.max(0, (e.stunT ?? 0) - dt)
+    else e.stunImmune = Math.max(0, (e.stunImmune ?? 0) - dt)
     e.chillT = Math.max(0, (e.chillT ?? 0) - dt)
     e.mark = 0
     for (const f of state.flares) if (Math.hypot(e.x - f.x, e.y - f.y) <= f.r * 0.85 + e.radius) e.mark = Math.max(e.mark, f.vuln)
@@ -709,6 +763,11 @@ function updateEnemies(state: GameState, dt: number): void {
       // En plein bond : ni attaque ni collision, il suit son arc jusqu'à l'atterrissage.
       e.attacking = false
       advanceJump(state, e, dt)
+      continue
+    }
+    // Stase : figé sur place, il n'avance pas, n'attaque pas et ne crache pas (un boss est seulement ralenti).
+    if (stunned && !isBossKind(e.kind)) {
+      e.attacking = false
       continue
     }
     if (e.kind === 'spider' && spiderAbility(state, e, dt * pace)) {
@@ -849,7 +908,7 @@ function reapEnemies(state: GameState): void {
       continue
     }
     const def = ENEMIES[e.kind]
-    const reward = (e.minion ? Math.ceil(def.reward / 2) : def.reward) * (state.dev ? DEV_REWARD_MULT : 1)
+    const reward = (e.minion ? Math.ceil(def.reward / 2) : def.reward) * eventMods(state).reward * (state.dev ? DEV_REWARD_MULT : 1)
     const share = shareGold(state, reward)
     state.kills += 1
     state.kstats[killIndex(e.kind, e.minion)] += 1
@@ -902,7 +961,7 @@ function updateTurrets(state: GameState, dt: number): void {
       muzzle(state, mx, my, angle, form === 'explosive' ? 5 : heavy ? 3 : minigun ? 4 : double ? 2 : 1)
       b.recoil = 1
       if (heavy) state.shake = Math.min(1, state.shake + (form === 'explosive' ? 0.06 : 0.04))
-      b.cooldown = 1 / (stats.fireRate * fireRateMult(b))
+      b.cooldown = 1 / (stats.fireRate * fireRateMult(b) * eventMods(state).fireRate)
     }
   }
 }
@@ -931,6 +990,45 @@ function updateLiveMines(state: GameState, dt: number): void {
   }
 }
 
+/** Stase : paralyse un monstre, sauf s'il est encore immunisé par la précédente. */
+function stun(state: GameState, e: Enemy, seconds: number): void {
+  if ((e.stunT ?? 0) > 0 || (e.stunImmune ?? 0) > 0) return
+  e.stunT = seconds
+  e.stunImmune = STASIS.immunity
+  ring(state, e.x, e.y, '#64ffda', e.radius + 14)
+}
+
+/**
+ * Surcharge : le rayon reste sur sa cible tant qu'elle est à portée et visible, et chauffe de plus en plus.
+ * Nouvelle cible : le monstre qui a le plus de PV, et la charge repart de zéro. Renvoie faux si elle n'a rien à viser.
+ */
+function overloadBeam(state: GameState, b: Building, stats: TeslaStats, cx: number, cy: number, baseDamage: number): boolean {
+  let target: Enemy | null = null
+  for (const e of state.enemies) {
+    if (e.hp <= 0 || Math.hypot(e.x - cx, e.y - cy) > stats.range || !turretSees(state, cx, cy, e)) continue
+    if (e.id === b.beamId) {
+      target = e
+      break
+    }
+    if (!target || e.hp > target.hp) target = e
+  }
+  if (!target) {
+    b.beamId = undefined
+    return false
+  }
+  if (target.id !== b.beamId) {
+    b.beamId = target.id
+    b.beamT = 0
+  }
+  const heat = Math.min(1, (b.beamT ?? 0) / OVERLOAD.rampSeconds)
+  damageEnemy(state, target, baseDamage * (1 + ((stats.rampMax ?? 1) - 1) * heat), STAT.dmgTesla)
+  sparks(state, target.x, target.y, '#ffab91', 1 + Math.round(heat * 2), 150)
+  zap(state, [cx, cy - 17, target.x, target.y], ARC_STYLE_OVERLOAD + Math.round(heat * (ARC_STYLE_MAX - ARC_STYLE_OVERLOAD)))
+  // Temps compté en décharges : l'Overclocking fait aussi chauffer plus vite, une toile moins vite.
+  b.beamT = (b.beamT ?? 0) + 1 / stats.fireRate
+  return true
+}
+
 /** Tesla : frappe sa cible puis saute vers l'ennemi non touché le plus proche, avec des dégâts décroissants. */
 function updateTeslas(state: GameState, dt: number): void {
   for (const b of state.grid) {
@@ -939,24 +1037,32 @@ function updateTeslas(state: GameState, dt: number): void {
     if (b.cooldown > 0) continue
     const cx = (b.col + 0.5) * TILE
     const cy = (b.row + 0.5) * TILE
-    const stats = teslaStats(b.level)
+    const stats = teslaStats(b.level, b.branch)
+    let damage = stats.damage * eventMods(state).turretDamage * eventMods(state).teslaDamage
+    const reload = 1 / (stats.fireRate * fireRateMult(b) * eventMods(state).fireRate)
+    if (b.branch === TESLA_OVERLOAD) {
+      if (!overloadBeam(state, b, stats, cx, cy, damage)) continue
+      b.recoil = 1
+      b.cooldown = reload
+      continue
+    }
     let target = turretTarget(state, b, cx, cy, stats.range)
     if (!target) continue
     const hit = new Set<Enemy>()
     const points = [cx, cy - 14]
-    let damage = stats.damage * eventMods(state).turretDamage
     while (target) {
       const from: Enemy = target
       hit.add(from)
       points.push(from.x, from.y)
       damageEnemy(state, from, damage, STAT.dmgTesla)
+      if (stats.stun) stun(state, from, stats.stun)
       sparks(state, from.x, from.y, '#b3e5fc', 3, 130)
       damage *= stats.falloff
       target = hit.size < stats.targets ? nearestEnemy(state, from.x, from.y, stats.jump, (e) => !hit.has(e) && turretSees(state, cx, cy, e)) : null
     }
-    zap(state, points)
+    zap(state, points, b.branch)
     b.recoil = 1
-    b.cooldown = 1 / (stats.fireRate * fireRateMult(b))
+    b.cooldown = reload
   }
 }
 

@@ -90,6 +90,8 @@ export function computeAirFlow(state: GameState): void {
       if (!inBounds(nc, nr)) continue
       const j = idx(nc, nr)
       if (dist[j] !== Infinity) continue
+      // Les rochers sont trop larges pour un bond : le Sauteur les contourne (ils ne coupent jamais la carte).
+      if (state.terrain[j] === T_ROCK) continue
       dist[j] = dist[i] + 1
       queue.push(j)
     }

@@ -195,6 +195,29 @@ export const IconTesla = (p: P): React.JSX.Element => (
   </svg>
 )
 
+export const IconTeslaChain = (p: P): React.JSX.Element => (
+  <svg {...base(p)}>
+    <path d="M3 19l4-7 4 3 4-8 3 4 3-6" />
+    <circle cx="7" cy="12" r="1.6" />
+    <circle cx="15" cy="7" r="1.6" />
+    <circle cx="21" cy="5" r="1.6" />
+  </svg>
+)
+
+export const IconTeslaStasis = (p: P): React.JSX.Element => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.5 8.5v7M14.5 8.5v7" />
+  </svg>
+)
+
+export const IconTeslaOverload = (p: P): React.JSX.Element => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="17" r="4" />
+    <path d="M12 2v8M10 5l2-3 2 3M4 12l3 2M20 12l-3 2M3 19h3M18 19h3" />
+  </svg>
+)
+
 export const UNLOCK_ICONS: Record<UnlockId, (p: P) => React.JSX.Element> = {
   stone: IconStone,
   bronze: IconBronze,
@@ -206,7 +229,10 @@ export const UNLOCK_ICONS: Record<UnlockId, (p: P) => React.JSX.Element> = {
   minigun: IconMinigun,
   explosive: IconExplosive,
   goldmine: IconGoldmine,
-  tesla: IconTesla
+  tesla: IconTesla,
+  teslaChain: IconTeslaChain,
+  teslaStasis: IconTeslaStasis,
+  teslaOverload: IconTeslaOverload
 }
 
 /** Tourelle : socle et canon. */

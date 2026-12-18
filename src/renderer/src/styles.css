@@ -404,6 +404,12 @@ kbd {
   grid-template-columns: 1fr 1fr;
   gap: 1em;
 }
+.picker.n3 {
+  width: 62em;
+}
+.picker.n3 .pcards {
+  grid-template-columns: repeat(3, 1fr);
+}
 .pcard {
   position: relative;
   display: flex;
@@ -421,12 +427,6 @@ kbd {
     transform 0.12s,
     border-color 0.12s,
     background 0.12s;
-}
-.pcard.b1 {
-  --ac: #4dd0e1;
-}
-.pcard.b2 {
-  --ac: #ff9800;
 }
 .pcard:hover:not(:disabled) {
   transform: translateY(-3px);

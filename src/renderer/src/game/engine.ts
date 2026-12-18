@@ -1,5 +1,5 @@
 import { session, type SessionEvent } from '../net'
-import { applyTurretBranch } from './build'
+import { applyBranch } from './build'
 import { BASE, BUILD_ORDER, COLS, HEIGHT, ROWS, STEP, WIDTH, type EnemyKind } from './config/constants'
 import { spawnEnemy } from './waves'
 import type { Branch } from './config/turrets'
@@ -28,7 +28,8 @@ import { GFX } from './config/graphics'
 import { createBackground, render, type LiveAlert } from './render'
 import { createState } from './state'
 import type { ChoiceRequest, GameState, HudState, RunResult } from './types'
-import { acceptRemotePose, chainBonus, devClearWave, devLaunchWave, devSetWave, step } from './update'
+import { EVENT_KINDS } from './events'
+import { acceptRemotePose, chainBonus, devClearWave, devForceEvent, devLaunchWave, devSetWave, step } from './update'
 import { CONTROLS, DEV_ENABLED, SKIP_WAVE, type InputLike } from './config/controls'
 
 export interface GameCallbacks {
@@ -333,10 +334,10 @@ export class Game {
     session.send({ t: 'pong', c: ping.c })
   }
 
-  /** Le joueur distant (joueur 2) a choisi la branche d'une tourelle : l'hôte vérifie puis applique. */
+  /** Le joueur distant (joueur 2) a choisi la branche d'une tourelle ou d'une Tesla : l'hôte vérifie puis applique. */
   private onRemotePick(msg: Record<string, unknown>): void {
     const pick = decodePick(msg)
-    if (pick && !this.ended) applyTurretBranch(this.state, pick.col, pick.row, pick.branch, this.state.players[1])
+    if (pick && !this.ended) applyBranch(this.state, pick.col, pick.row, pick.branch, this.state.players[1])
   }
 
   /** Choix de branche fait dans le pop-up (local, hôte ou invité). */
@@ -344,14 +345,15 @@ export class Game {
     if (this.mode === 'client') {
       session.send({ t: 'pick', c: request.col, r: request.row, b: branch })
     } else if (!this.ended) {
-      applyTurretBranch(this.state, request.col, request.row, branch, this.state.players[request.player])
+      applyBranch(this.state, request.col, request.row, branch, this.state.players[request.player])
     }
   }
 
   /** Outils de développement (menu DEV, `npm run dev` seulement) : jamais pour l'invité, la partie appartient à l'hôte. */
-  dev(action: 'jump' | 'launch' | 'clear', wave = 0): void {
+  dev(action: 'jump' | 'launch' | 'clear' | 'event', value = 0): void {
     if (!DEV_ENABLED || this.mode === 'client' || this.ended) return
-    if (action === 'jump') devSetWave(this.state, wave)
+    if (action === 'jump') devSetWave(this.state, value)
+    else if (action === 'event') devForceEvent(this.state, EVENT_KINDS[value])
     else if (action === 'launch') devLaunchWave(this.state)
     else devClearWave(this.state)
   }

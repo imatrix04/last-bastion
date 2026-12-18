@@ -6,7 +6,8 @@ import type { BiomeDecor, BiomeDef } from './config/config'
 import { GFX } from './config/graphics'
 import { BASE, BUILD_ORDER, BULLET_STYLES, COLS, HEIGHT, ROWS, TILE, WIDTH } from './config/constants'
 import { drawPlayer } from './player'
-import { EVENTS } from './config/config'
+import { ARC_LIFE } from './fx'
+import { EVENTS, FOG } from './config/config'
 import { enemyHidden, lightSources } from './events'
 import { buildingAt, idx } from './grid'
 import { drawTerrain } from './terrainArt'
@@ -645,7 +646,7 @@ function drawFlares(ctx: CanvasRenderingContext2D, state: GameState): void {
 let fogLayer: HTMLCanvasElement | null = null
 const FOG_SCALE = 0.5
 
-/** Effets visuels de l'événement en cours : voile de couleur, brume qui ne laisse voir que les zones éclairées, volutes qui dérivent. */
+/** Effets visuels de l'événement en cours : voile de couleur, puis l'ambiance propre à chaque événement. */
 function drawEvent(ctx: CanvasRenderingContext2D, state: GameState): void {
   const kind = state.eventShown
   const level = state.eventLevel
@@ -657,7 +658,110 @@ function drawEvent(ctx: CanvasRenderingContext2D, state: GameState): void {
   ctx.fillRect(0, 0, WIDTH, HEIGHT)
   ctx.globalAlpha = 1
 
-  if (kind !== 'fog') return
+  if (kind === 'fog') drawFog(ctx, state, level)
+  else if (kind === 'bloodmoon') drawBloodMoon(ctx, state, level)
+  else if (kind === 'storm') drawStorm(ctx, state, level)
+  else if (kind === 'blizzard') drawBlizzard(ctx, state, level)
+  else if (kind === 'goldrush') drawGoldRush(ctx, state, level)
+}
+
+/** Nombre d'éléments d'ambiance (gouttes, flocons...), réduit avec la qualité graphique. */
+const ambientCount = (n: number): number => Math.round(GFX.quality === 'high' ? n : GFX.quality === 'medium' ? n * 0.6 : n * 0.3)
+
+/** Reste toujours positif, même pour une position qui recule. */
+const wrap = (v: number, size: number): number => ((v % size) + size) % size
+
+/** Bords de l'écran colorés (« r, g, b »). */
+function drawVignette(ctx: CanvasRenderingContext2D, rgb: string, alpha: number): void {
+  const v = ctx.createRadialGradient(WIDTH / 2, HEIGHT / 2, HEIGHT * 0.42, WIDTH / 2, HEIGHT / 2, WIDTH * 0.6)
+  v.addColorStop(0, `rgba(${rgb}, 0)`)
+  v.addColorStop(1, `rgba(${rgb}, ${alpha})`)
+  ctx.fillStyle = v
+  ctx.fillRect(0, 0, WIDTH, HEIGHT)
+}
+
+/** Lune de sang : bords rouges qui battent lentement, braises qui montent. */
+function drawBloodMoon(ctx: CanvasRenderingContext2D, state: GameState, level: number): void {
+  ctx.save()
+  ctx.globalAlpha = level
+  drawVignette(ctx, '140, 0, 15', 0.5 + 0.1 * Math.sin(state.time * 1.6))
+  ctx.fillStyle = '#ff5252'
+  for (let i = 0; i < ambientCount(50); i++) {
+    const x = wrap(i * 197.3 + Math.sin(state.time * 0.7 + i) * 25, WIDTH)
+    const y = HEIGHT - wrap(i * 131.7 + state.time * (18 + (i % 5) * 7), HEIGHT)
+    ctx.globalAlpha = level * (0.3 + 0.3 * Math.sin(state.time * 2 + i * 1.9))
+    ctx.fillRect(x, y, 2 + (i % 3), 2 + (i % 3))
+  }
+  ctx.restore()
+}
+
+/** Orage : pluie oblique, et flash léger à chaque éclair. */
+function drawStorm(ctx: CanvasRenderingContext2D, state: GameState, level: number): void {
+  ctx.save()
+  ctx.globalAlpha = level * 0.35
+  ctx.strokeStyle = '#b3d4f0'
+  ctx.lineWidth = 1.2
+  ctx.beginPath()
+  for (let i = 0; i < ambientCount(180); i++) {
+    const fall = 620 + (i % 7) * 50
+    const x = wrap(i * 173.9 - state.time * fall * 0.25, WIDTH + 40) - 20
+    const y = wrap(i * 97.3 + state.time * fall, HEIGHT + 40) - 20
+    ctx.moveTo(x, y)
+    ctx.lineTo(x - 4.5, y + 18)
+  }
+  ctx.stroke()
+  // Les arcs partis du haut de l'écran sont des éclairs, les autres viennent des Tesla.
+  let flash = 0
+  for (const a of state.arcs) if (a.pts[1] < 0) flash = Math.max(flash, a.life / ARC_LIFE)
+  if (flash > 0) {
+    ctx.globalAlpha = level * flash * 0.12
+    ctx.fillStyle = '#e1f5fe'
+    ctx.fillRect(0, 0, WIDTH, HEIGHT)
+  }
+  ctx.restore()
+}
+
+/** Blizzard : neige poussée par le vent, givre sur les bords de l'écran. */
+function drawBlizzard(ctx: CanvasRenderingContext2D, state: GameState, level: number): void {
+  ctx.save()
+  ctx.globalAlpha = level
+  drawVignette(ctx, '225, 242, 255', 0.5)
+  ctx.globalAlpha = level * 0.75
+  ctx.fillStyle = '#ffffff'
+  ctx.beginPath()
+  for (let i = 0; i < ambientCount(220); i++) {
+    const wind = 160 + (i % 9) * 30
+    const r = 1 + (i % 4) * 0.6
+    const x = wrap(i * 211.7 + state.time * wind, WIDTH + 20) - 10
+    const y = wrap(i * 89.1 + state.time * wind * 0.45 + Math.sin(state.time * 1.5 + i) * 12, HEIGHT + 20) - 10
+    ctx.moveTo(x + r, y)
+    ctx.arc(x, y, r, 0, Math.PI * 2)
+  }
+  ctx.fill()
+  ctx.restore()
+}
+
+/** Ruée vers l'or : bords dorés et paillettes qui scintillent. */
+function drawGoldRush(ctx: CanvasRenderingContext2D, state: GameState, level: number): void {
+  ctx.save()
+  ctx.globalAlpha = level
+  drawVignette(ctx, '255, 180, 30', 0.28)
+  ctx.fillStyle = '#ffe082'
+  for (let i = 0; i < ambientCount(60); i++) {
+    const twinkle = Math.sin(state.time * 2.2 + i * 2.3)
+    if (twinkle <= 0) continue
+    const x = wrap(i * 223.1, WIDTH)
+    const y = wrap(i * 149.3 + state.time * (10 + (i % 4) * 5), HEIGHT)
+    const r = twinkle * (3 + (i % 3))
+    ctx.globalAlpha = level * twinkle * 0.8
+    ctx.fillRect(x - r, y - 0.6, r * 2, 1.2)
+    ctx.fillRect(x - 0.6, y - r, 1.2, r * 2)
+  }
+  ctx.restore()
+}
+
+/** Brouillard : brume qui ne laisse voir que les zones éclairées, volutes qui dérivent. */
+function drawFog(ctx: CanvasRenderingContext2D, state: GameState, level: number): void {
   if (!fogLayer) {
     fogLayer = document.createElement('canvas')
     fogLayer.width = Math.round(WIDTH * FOG_SCALE)
@@ -668,7 +772,7 @@ function drawEvent(ctx: CanvasRenderingContext2D, state: GameState): void {
   g.setTransform(FOG_SCALE, 0, 0, FOG_SCALE, 0, 0)
   g.globalCompositeOperation = 'source-over'
   g.clearRect(0, 0, WIDTH, HEIGHT)
-  g.fillStyle = `rgba(${def.fogRgb}, 0.9)`
+  g.fillStyle = `rgba(${FOG.rgb}, 0.9)`
   g.fillRect(0, 0, WIDTH, HEIGHT)
   // Zones éclairées : on perce la brume autour des joueurs, des tourelles et de la forteresse
   g.globalCompositeOperation = 'destination-out'
@@ -693,8 +797,8 @@ function drawEvent(ctx: CanvasRenderingContext2D, state: GameState): void {
     const x = ((i * 263 + state.time * (7 + i * 2.5)) % (WIDTH + 400)) - 200
     const y = 90 + i * 95 + Math.sin(state.time * 0.3 + i * 1.7) * 30
     const wisp = ctx.createRadialGradient(x, y, 0, x, y, 170)
-    wisp.addColorStop(0, `rgba(${def.fogRgb}, 0.16)`)
-    wisp.addColorStop(1, `rgba(${def.fogRgb}, 0)`)
+    wisp.addColorStop(0, `rgba(${FOG.rgb}, 0.16)`)
+    wisp.addColorStop(1, `rgba(${FOG.rgb}, 0)`)
     ctx.fillStyle = wisp
     ctx.fillRect(x - 170, y - 170, 340, 340)
   }
@@ -912,7 +1016,7 @@ function drawGhosts(ctx: CanvasRenderingContext2D, state: GameState): void {
       ctx.strokeStyle = 'rgba(128, 222, 234, 0.45)'
       ctx.lineWidth = 1.5
       ctx.beginPath()
-      ctx.arc(x + TILE / 2, y + TILE / 2, kind === 'turret' ? TURRET_PLAIN[0].stats.range : teslaStats(1).range, 0, Math.PI * 2)
+      ctx.arc(x + TILE / 2, y + TILE / 2, kind === 'turret' ? TURRET_PLAIN[0].stats.range : teslaStats(1, 0).range, 0, Math.PI * 2)
       ctx.stroke()
     }
   }

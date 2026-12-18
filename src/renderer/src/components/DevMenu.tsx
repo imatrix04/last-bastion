@@ -1,6 +1,9 @@
 import { useState, type MouseEvent } from 'react'
 import { gameBridge } from '../game/gameBridge'
 import { fortressTier } from '../game/fortress'
+import { EVENT_KINDS } from '../game/events'
+import { EVENTS } from '../game/config/config'
+import { useT } from '../i18n'
 import { useStore } from '../store'
 
 const STYLES = ['bois', 'pierre', 'pierre renforcée']
@@ -9,6 +12,7 @@ const STYLES = ['bois', 'pierre', 'pierre renforcée']
 export function DevMenu(): React.JSX.Element | null {
   const hud = useStore((s) => s.hud)
   const mode = useStore((s) => s.mode)
+  const t = useT()
   const [open, setOpen] = useState(true)
   if (mode === 'client') return null
 
@@ -41,6 +45,13 @@ export function DevMenu(): React.JSX.Element | null {
           <div className="row">
             <button onClick={() => gameBridge.current?.dev('launch')}>Lancer la vague</button>
             <button onClick={() => gameBridge.current?.dev('clear')}>Terminer la vague</button>
+          </div>
+          <div className="row">
+            {EVENT_KINDS.map((kind, i) => (
+              <button key={kind} onClick={() => gameBridge.current?.dev('event', i)}>
+                {t(EVENTS.list[kind].nameKey)}
+              </button>
+            ))}
           </div>
         </>
       )}

@@ -1,5 +1,5 @@
 import { ENEMIES, JUMP, isBossKind, type EnemyKind } from './config/constants'
-import { TURRET_BASE_MAX_LEVEL, TURRET_BRANCHES, TURRET_SPEC_LEVEL, turretForm, type Branch, type TurretForm } from './config/turrets'
+import { TURRET_BASE_MAX_LEVEL, TURRET_BRANCHES, TURRET_SPEC_LEVEL, isTurretBranch, turretForm, type Branch, type TurretForm } from './config/turrets'
 import type { Enemy } from './types'
 
 /** Dessin des ennemis et des tourelles. Les corps sont pré-rendus une fois (canvas hors écran), seules les parties animées sont tracées à chaque image. */
@@ -1052,6 +1052,29 @@ function drawFrost(ctx: CanvasRenderingContext2D, x: number, y: number, r: numbe
   }
 }
 
+/** Stase : éclairs turquoise qui courent autour du monstre figé. */
+function drawStasis(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t: number, seed: number): void {
+  ctx.save()
+  ctx.globalCompositeOperation = 'lighter'
+  drawGlow(ctx, x, y, r * 1.9, '#64ffda', 0.4)
+  ctx.strokeStyle = '#b9fff0'
+  ctx.lineWidth = 1.3
+  ctx.lineJoin = 'round'
+  const frame = Math.floor(t * 14)
+  ctx.beginPath()
+  for (let i = 0; i < 4; i++) {
+    const a0 = (i * Math.PI) / 2 + hash01(frame + i * 7.7 + seed) * 1.2
+    for (let k = 0; k <= 4; k++) {
+      const a = a0 + k * 0.22
+      const d = r * (1.1 + 0.35 * hash01(frame * 3.1 + i * 13.3 + k * 5.9 + seed))
+      if (k === 0) ctx.moveTo(x + Math.cos(a) * d, y + Math.sin(a) * d)
+      else ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d)
+    }
+  }
+  ctx.stroke()
+  ctx.restore()
+}
+
 function drawFlames(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, t: number, seed: number): void {
   ctx.save()
   ctx.globalCompositeOperation = 'lighter'
@@ -1138,6 +1161,7 @@ export function drawEnemy(ctx: CanvasRenderingContext2D, e: Enemy, t: number): v
 
   if (e.burnT > 0) drawFlames(ctx, e.x, e.y, r, t, e.id)
   if ((e.chillT ?? 0) > 0) drawFrost(ctx, e.x, e.y, r, e.id)
+  if ((e.stunT ?? 0) > 0) drawStasis(ctx, e.x, e.y, r, t, e.id)
 
   // Cible prioritaire du tir du joueur : réticule vert qui pulse autour du Cracheur
   if (e.kind === 'spitter') {
@@ -1478,7 +1502,7 @@ export function overclockArcs(ctx: CanvasRenderingContext2D, boost: number, time
 /** Tourelle centrée en (cx, cy), tuile de 40 px. Sert à la partie et aux aperçus du pop-up de choix. */
 export function drawTurret(ctx: CanvasRenderingContext2D, cx: number, cy: number, t: TurretLook, time: number): void {
   const form = turretForm(t.level, t.branch)
-  const accent = form === 'minigun' ? '#ffee58' : form === 'explosive' ? '#ff5722' : t.branch !== 0 ? TURRET_BRANCHES[t.branch].accent : '#80deea'
+  const accent = form === 'minigun' ? '#ffee58' : form === 'explosive' ? '#ff5722' : isTurretBranch(t.branch) ? TURRET_BRANCHES[t.branch].accent : '#80deea'
   // Niveaux de branche : 0 au niveau 4, jusqu'à 3 au niveau 7. Chaque niveau ajoute du blindage et de la lumière.
   const tier = t.branch !== 0 ? Math.min(3, Math.max(0, t.level - TURRET_SPEC_LEVEL)) : 0
   // Évolution : 0 avant le niveau 8, puis 1 à 3 (niveaux 8 à 10).

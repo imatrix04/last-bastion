@@ -87,6 +87,9 @@ export interface Enemy {
   /** Onde de givre : secondes de ralentissement restantes, et sa force. */
   chillT?: number
   chillSlow?: number
+  /** Stase (Tesla) : secondes de paralysie restantes (un boss est seulement ralenti), puis d'immunité. */
+  stunT?: number
+  stunImmune?: number
   /** Dégâts subis en plus (fusée éclairante), recalculé à chaque pas. */
   mark?: number
   /** Sauteur : secondes restantes du bond en cours (0 = au sol), durée totale, départ et arrivée (px). */
@@ -123,6 +126,9 @@ export interface Building {
   targeting: 0 | 1
   /** Secondes restantes sous une toile d'araignée (cadence de tir réduite). */
   web: number
+  /** Tesla en surcharge (hôte seulement) : monstre visé et secondes passées dessus. */
+  beamId?: number
+  beamT?: number
   /** Secondes avant de pouvoir réparer à nouveau ce bâtiment (hôte seulement, non transmis). */
   repairCd: number
 }
@@ -234,13 +240,14 @@ export type FxEvent =
   | ['w', number, number, number, number, number]
   /** Explosion (boule de feu) ['x', x, y, rayon]. */
   | ['x', number, number, number]
-  /** Arc électrique ['z', x0, y0, x1, y1, ...] : la Tesla puis chaque ennemi touché. */
+  /** Arc électrique ['z', style, x0, y0, x1, y1, ...] : la Tesla puis chaque ennemi touché (style : voir fx.ts). */
   | ['z', ...number[]]
   /** Son : 1 impact d'un canon explosif · 2 pose d'un mur · 3 amélioration · 4 réparation · 5 pose d'une tourelle · 6 pose de pieux · 7 mort d'une créature ; suivi de la position (x, y) du son. */
   | ['s', number, number, number]
 
-/** Un joueur veut améliorer une tourelle de niveau 2 : l'interface lui propose le choix de branche. */
+/** Un joueur veut spécialiser une tourelle ou une Tesla de niveau 3 : l'interface lui propose le choix de branche. */
 export interface ChoiceRequest {
+  kind: 'turret' | 'tesla'
   player: number
   col: number
   row: number
@@ -318,7 +325,7 @@ export interface GameState {
   /** Fusées éclairantes au sol : `t` secondes restantes sur `dur`, rayon `r`. */
   flares: Flare[]
   /** Arcs électriques de la Tesla, le temps d'un éclair : points [x0, y0, x1, y1, ...]. */
-  arcs: { pts: number[]; life: number }[]
+  arcs: { pts: number[]; life: number; style: number }[]
   decals: Decal[]
   texts: FloatText[]
   /** Une entrée par case (COLS * ROWS). */
@@ -345,6 +352,8 @@ export interface GameState {
   /** Dernier événement affiché (reste le temps du fondu de sortie) et intensité de ses effets visuels (0 à 1). */
   eventShown: EventKind | null
   eventLevel: number
+  /** Orage : secondes avant le prochain éclair (hôte seulement). */
+  strikeCd: number
   flowDirty: boolean
   /** Statistiques de la partie (voir runstats.ts). */
   stats: number[]

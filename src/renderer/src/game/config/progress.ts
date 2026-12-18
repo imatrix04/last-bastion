@@ -10,7 +10,7 @@ import type { BuildKind, EnemyKind, TierUnlock } from './constants'
 
 // ------------------------------------------------------------ compétences à débloquer
 
-export type UnlockId = TierUnlock | 'double' | 'heavy' | 'minigun' | 'explosive' | 'goldmine' | 'tesla'
+export type UnlockId = TierUnlock | 'double' | 'heavy' | 'minigun' | 'explosive' | 'goldmine' | 'tesla' | 'teslaChain' | 'teslaStasis' | 'teslaOverload'
 export type TreeBranch = 'barricade' | 'spikes' | 'turret' | 'goldmine'
 
 export interface UnlockDef {
@@ -112,6 +112,30 @@ export const UNLOCKS: readonly UnlockDef[] = [
     nameKey: 'unlock.tesla.name',
     blurbKey: 'unlock.tesla.blurb',
     cost: UNLOCK_COST.tesla
+  },
+  {
+    id: 'teslaChain',
+    branch: 'turret',
+    nameKey: 'unlock.teslaChain.name',
+    blurbKey: 'unlock.teslaChain.blurb',
+    cost: UNLOCK_COST.teslaChain,
+    requires: 'tesla'
+  },
+  {
+    id: 'teslaStasis',
+    branch: 'turret',
+    nameKey: 'unlock.teslaStasis.name',
+    blurbKey: 'unlock.teslaStasis.blurb',
+    cost: UNLOCK_COST.teslaStasis,
+    requires: 'tesla'
+  },
+  {
+    id: 'teslaOverload',
+    branch: 'turret',
+    nameKey: 'unlock.teslaOverload.name',
+    blurbKey: 'unlock.teslaOverload.blurb',
+    cost: UNLOCK_COST.teslaOverload,
+    requires: 'tesla'
   }
 ]
 

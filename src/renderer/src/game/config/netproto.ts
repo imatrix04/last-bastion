@@ -9,7 +9,7 @@ import { EVENT_KINDS } from '../events'
 import type { FxEvent, GameState } from '../types'
 
 /** À incrémenter à chaque changement du protocole : l'hôte refuse un client d'une autre version. */
-export const PROTO_VERSION = 25
+export const PROTO_VERSION = 26
 export const NET_PORT = 7777
 /** Fréquence d'envoi de l'état du jeu par l'hôte : un état tous les 2 pas de simulation (60 Hz). */
 export const SNAPSHOT_HZ = 30
@@ -108,7 +108,7 @@ export interface Snap {
   players: number[][]
   /** Apparence de chaque joueur : [couleur « #rrggbb », index du chapeau, index du canon, pseudo] */
   looks: Array<[string, number, number, number, string]>
-  /** [id, type, x, y, pv, pvMax, drapeaux : 1 = flash de dégâts, 2 = attaque en cours, 4 = crache une toile, 8 = en feu, 16 = en plein bond, 32 = gelé] */
+  /** [id, type, x, y, pv, pvMax, drapeaux : 1 = flash de dégâts, 2 = attaque en cours, 4 = crache une toile, 8 = en feu, 16 = en plein bond, 32 = gelé, 64 = en stase] */
   enemies: number[][]
   /** [x, y, vx, vy, style] (style : index dans BULLET_STYLES) */
   bullets: number[][]
@@ -152,7 +152,7 @@ export function encodeSnap(state: GameState): Snap {
     ]),
     players: state.players.map((p) => [r1(p.x), r1(p.y), Math.round(p.aim * 100) / 100, p.selected, p.dirX, p.dirY, ...p.abilityOn.flatMap((on, i) => [r1(on), r1(p.abilityCd[i])]), p.onFire ? 1 : 0, p.cursor ? p.cursor.col + 1 : 0, p.cursor ? p.cursor.row + 1 : 0]),
     flares: state.flares.map((f) => [Math.round(f.x), Math.round(f.y), r1(f.t), f.dur, f.r]),
-    enemies: state.enemies.map((e) => [e.id, ENEMY_KINDS.indexOf(e.kind), r1(e.x), r1(e.y), Math.ceil(e.hp), e.maxHp, (e.flash > 0 ? 1 : 0) | (e.attacking ? 2 : 0) | (e.cast > 0 ? 4 : 0) | (e.burnT > 0 ? 8 : 0) | (e.jump > 0 ? 16 : 0) | ((e.chillT ?? 0) > 0 ? 32 : 0)]),
+    enemies: state.enemies.map((e) => [e.id, ENEMY_KINDS.indexOf(e.kind), r1(e.x), r1(e.y), Math.ceil(e.hp), e.maxHp, (e.flash > 0 ? 1 : 0) | (e.attacking ? 2 : 0) | (e.cast > 0 ? 4 : 0) | (e.burnT > 0 ? 8 : 0) | (e.jump > 0 ? 16 : 0) | ((e.chillT ?? 0) > 0 ? 32 : 0) | ((e.stunT ?? 0) > 0 ? 64 : 0)]),
     bullets: state.bullets.map((b) => [Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), b.style]),
     buildings,
     fx: state.fxLog ? state.fxLog.slice(0, MAX_FX) : []
@@ -189,7 +189,7 @@ function decodeFx(v: unknown): FxEvent[] {
       out.push(['m', e[1], e[2], e[3], clamp(Math.round(e[4]), 0, 5)])
     } else if (e[0] === 'x' && isNum(e[1]) && isNum(e[2]) && isNum(e[3])) {
       out.push(['x', e[1], e[2], clamp(e[3], 0, 120)])
-    } else if (e[0] === 'z' && e.length >= 5 && e.length <= 21 && e.slice(1).every(isNum)) {
+    } else if (e[0] === 'z' && e.length >= 6 && e.length <= 22 && e.slice(1).every(isNum)) {
       out.push(['z', ...(e.slice(1) as number[])])
     } else if (e[0] === 'w' && isNum(e[1]) && isNum(e[2]) && isNum(e[3]) && isNum(e[4])) {
       out.push(['w', e[1], e[2], e[3], e[4], e[5] === 1 ? 1 : 0])
@@ -248,11 +248,11 @@ export function decodeSnap(raw: Record<string, unknown>): Snap | null {
 
 // ------------------------------------------------------- choix d'une branche
 
-/** L'invité a choisi la branche d'une tourelle de niveau 2 (le pop-up est chez lui, l'hôte valide). */
+/** L'invité a choisi la branche d'une tourelle ou d'une Tesla de niveau 3 (le pop-up est chez lui, l'hôte valide). */
 export function decodePick(raw: Record<string, unknown>): { col: number; row: number; branch: Branch } | null {
   const { c, r, b } = raw
   if (!isNum(c) || !isNum(r) || !Number.isInteger(c) || !Number.isInteger(r)) return null
-  if (b !== 1 && b !== 2) return null
+  if (b !== 1 && b !== 2 && b !== 3) return null
   return { col: c, row: r, branch: b }
 }
 

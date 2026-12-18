@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { BARRICADE_TIERS, BUILDS, OVERCLOCK_LEVELS, PLAYER, SPIKE_LEVELS } from '../game/config/constants'
 import { abilityLine } from '../game/abilities'
-import { GOLDMINE_LIMIT, GOLDMINE_TIERS, SPIKE_LIMIT, TESLA_TIERS, TURRET_LIMIT } from '../game/config/config'
+import { GOLDMINE_LIMIT, GOLDMINE_TIERS, OVERLOAD, SPIKE_LIMIT, STASIS, TESLA_TIERS, TURRET_LIMIT } from '../game/config/config'
 import { PERKS, UNLOCK_BY_ID, perkMult, type PerkDef, type PerkId, type TreeBranch, type UnlockDef, type UnlockId } from '../game/config/progress'
 import { TURRET_BASE_MAX_LEVEL, TURRET_BRANCHES, TURRET_EVOLVE_LEVEL, TURRET_MAX_LEVEL, TURRET_PLAIN, TURRET_PLAIN_MAX, TURRET_SPEC_LEVEL } from '../game/config/turrets'
+import { TESLA_BRANCHES, TESLA_MAX_LEVEL, TESLA_SPEC_LEVEL, type TeslaBranch } from '../game/config/teslas'
 import { t, useT } from '../i18n'
 import { useStore } from '../store'
 import { IconBack, PERK_ICONS, UNLOCK_ICONS } from './icons'
@@ -66,6 +67,17 @@ const evolveRows = (id: 1 | 2): Row[] => {
       ]
 }
 
+const teslaRows = (id: TeslaBranch): Row[] => {
+  const lv = TESLA_BRANCHES[id].levels
+  const top = lv[lv.length - 1]
+  const rows: Row[] = [[t('row.hit'), lv.map((l) => l.damage).join(' / ')]]
+  if (top.rampMax) rows.push([t('row.beamRate'), t('val.rateOnly', { n: top.fireRate })], [t('row.ramp'), t('val.ramp', { n: top.rampMax, s: OVERLOAD.rampSeconds })])
+  else rows.push([t('row.chain'), lv.map((l) => l.targets).join(' / ')])
+  if (top.stun) rows.push([t('row.stun'), `${lv.map((l) => l.stun).join(' / ')} s`], [t('row.boss'), t('val.slowed', { n: Math.round(STASIS.bossSlow * 100) })])
+  rows.push([t('row.prices', { a: TESLA_SPEC_LEVEL, b: TESLA_MAX_LEVEL }), gold(lv.map((l) => l.cost).join(' / '))])
+  return rows
+}
+
 /** Ce que chaque compétence change, chiffré à partir de la configuration (donc toujours à jour quand on rééquilibre). Calculé à l'affichage : suit la langue. */
 const EFFECTS: Record<UnlockId, () => Row[]> = {
   stone: () => wallRows(BUILDS.barricade.hp, BARRICADE_TIERS[0].hp, BARRICADE_TIERS[0].cost),
@@ -89,7 +101,10 @@ const EFFECTS: Record<UnlockId, () => Row[]> = {
     [t('row.chain'), TESLA_TIERS.map((l) => l.targets).join(' / ')],
     [t('row.upgrades'), gold(TESLA_TIERS.slice(1).map((l) => l.cost).join(' / '))],
     [t('row.limit'), t('row.sharedWithTurrets')]
-  ]
+  ],
+  teslaChain: () => teslaRows(1),
+  teslaStasis: () => teslaRows(2),
+  teslaOverload: () => teslaRows(3)
 }
 
 const BRANCH_TITLES: Record<TreeBranch, string> = {

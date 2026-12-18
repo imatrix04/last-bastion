@@ -1,6 +1,40 @@
 {
   "releases": [
     {
+      "version": "1.7.0",
+      "date": "2026-12-18",
+      "added": [
+        "La Tesla se spécialise au niveau 4, avec trois branches jusqu'au niveau 6 : l'Arc en chaîne touche jusqu'à 8 monstres, la Stase les paralyse (les boss sont seulement ralentis), la Surcharge concentre un rayon de plus en plus puissant sur le monstre le plus costaud",
+        "Chaque branche de la Tesla se débloque dans les compétences, une fois la Tesla acquise (600, 700 et 800 points)",
+        "Quatre nouveaux événements en plus du brouillard : la lune de sang (monstres enragés, plus d'or), l'orage (la foudre frappe les monstres, parfois tes bâtiments, et renforce les Tesla), le blizzard (tout le monde est ralenti, surtout les monstres) et la ruée vers l'or (plus de monstres, beaucoup plus d'or)",
+        "Construction à la souris : clic gauche pour poser ou réparer, clic droit pour améliorer, clic molette pour détruire, jusqu'à 5 cases autour de toi",
+        "Le terrain change à chaque partie : les rochers bloquent le passage, l'eau ralentit et empêche de construire, la boue ralentit un peu",
+        "Enchaîner les vagues : quand il reste 20 % des monstres ou moins, lance la vague suivante tout de suite pour gagner un bonus d'or",
+        "Réparer d'un coup tous les bâtiments abîmés autour de toi (touche T, pavé 9 pour le joueur 2)",
+        "Statistiques en fin de partie : dégâts par source, or gagné et dépensé, bâtiments posés et perdus, réparations, vague la plus longue"
+      ],
+      "changed": [
+        "Le jeu en ligne demande que les deux joueurs soient à la même version"
+      ],
+      "fixed": [],
+      "en": {
+        "added": [
+          "The Tesla now specializes at level 4, with three branches up to level 6: Chain Lightning hits up to 8 monsters, Stasis paralyzes them (bosses are only slowed), Overload focuses an ever stronger beam on the toughest monster",
+          "Each Tesla branch is unlocked in Skills, once you own the Tesla (600, 700 and 800 points)",
+          "Four new events on top of the fog: the blood moon (enraged monsters, more gold), the thunderstorm (lightning strikes monsters, sometimes your buildings, and boosts Teslas), the blizzard (everyone is slowed, monsters most of all) and the gold rush (more monsters, a lot more gold)",
+          "Build with the mouse: left click to place or repair, right click to upgrade, middle click to destroy, up to 5 tiles around you",
+          "The terrain changes every game: rocks block the way, water slows everyone and cannot be built on, mud slows a little",
+          "Chain waves: when 20% of the monsters or fewer are left, start the next wave right away for a gold bonus",
+          "Repair every damaged building around you at once (T key, Numpad 9 for player 2)",
+          "End-of-game statistics: damage by source, gold earned and spent, buildings placed and lost, repairs, longest wave"
+        ],
+        "changed": [
+          "Online play requires both players to run the same version"
+        ],
+        "fixed": []
+      }
+    },
+    {
       "version": "1.6.0",
       "date": "2026-12-17",
       "added": [

@@ -203,13 +203,18 @@ export function webShot(state: GameState, x: number, y: number, tx: number, ty: 
 /** Durée d'affichage d'un arc électrique (s). */
 export const ARC_LIFE = 0.18
 
+/** Apparence d'un arc : 0 ordinaire (et foudre), 1 arc en chaîne, 2 stase, 3 à 6 surcharge de plus en plus chaude. */
+export const ARC_STYLE_OVERLOAD = 3
+export const ARC_STYLE_MAX = 6
+
 /** Décharge de Tesla le long des points [x0, y0, x1, y1, ...] (rejouée chez l'invité). */
-export function zap(state: GameState, points: number[]): void {
+export function zap(state: GameState, points: number[], style = 0): void {
   const pts = points.map(Math.round)
-  log(state, ['z', ...pts])
+  log(state, ['z', style, ...pts])
   if (state.arcs.length >= 24) state.arcs.shift()
-  state.arcs.push({ pts, life: ARC_LIFE })
-  sounds.play('turret', pts[0], pts[1])
+  state.arcs.push({ pts, life: ARC_LIFE, style })
+  // Le rayon de la surcharge décharge en continu : un son sur trois environ suffit.
+  if (style < ARC_STYLE_OVERLOAD || Math.random() < 0.35) sounds.play('turret', pts[0], pts[1])
 }
 
 export function addText(state: GameState, x: number, y: number, text: string, color: string): void {

@@ -11,9 +11,9 @@ function shuffle<T>(arr: T[]): T[] {
   return arr
 }
 
-/** Liste des ennemis d'une vague, dans l'ordre d'apparition. */
-export function composeWave(wave: number, players: 1 | 2): EnemyKind[] {
-  const mult = players === 2 ? WAVES.twoPlayerMult : 1
+/** Liste des ennemis d'une vague, dans l'ordre d'apparition. `crowd` : multiplicateur du nombre de monstres (hors boss). */
+export function composeWave(wave: number, players: 1 | 2, crowd = 1): EnemyKind[] {
+  const mult = (players === 2 ? WAVES.twoPlayerMult : 1) * crowd
   const grown = (g: { from: number; base: number; perWave: number }): number =>
     wave >= g.from ? Math.round((g.base + (wave - g.from) * g.perWave) * mult) : 0
   const grunts = Math.round((WAVES.grunts.base + wave * WAVES.grunts.perWave) * mult)

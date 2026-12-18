@@ -1,19 +1,21 @@
 // Simulation sans interface : vérifie que la logique de jeu tient la route.
 // Usage : npm run sim
-import { actPlace, actUpgrade, applyTurretBranch, placeBuilding, placementStatus, spikesOwned, turretsOwned, upgradeBuilding } from '../src/renderer/src/game/build'
+import { actPlace, actToggleTarget, actUpgrade, applyBranch, placeBuilding, placementStatus, spikesOwned, turretsOwned, upgradeBuilding } from '../src/renderer/src/game/build'
 import { acceptRemotePose } from '../src/renderer/src/game/update'
 import { defaultLook } from '../src/renderer/src/game/config/appearance'
 import { BASE, BUILDS, ENEMIES, START_GOLD, BUILD_ORDER, COLS, OVERCLOCK_LEVELS, ROWS, STEP, type BuildKind } from '../src/renderer/src/game/config/constants'
+import { TESLA_MAX_LEVEL, TESLA_PATHS } from '../src/renderer/src/game/config/teslas'
 import { TURRET_BRANCHES, TURRET_MAX_LEVEL, TURRET_PLAIN, turretLevel } from '../src/renderer/src/game/config/turrets'
 import { CONTROLS, SKIP_WAVE, type InputLike } from '../src/renderer/src/game/config/controls'
 import { idx, isBaseCell } from '../src/renderer/src/game/grid'
 import { biomeIndex } from '../src/renderer/src/game/biomes'
-import { ABILITY_CONFIG, BIOMES, TERRAIN, WAVES } from '../src/renderer/src/game/config/config'
-import { ALL_UNLOCKS, PERKS, PERK_INDEX, emptyPerks, sanitizeAbilities, scoreRun, spikeCap, turretCap, unlockMask, type Loadout } from '../src/renderer/src/game/config/progress'
+import { ABILITY_CONFIG, BIOMES, GAME, SCORE, TERRAIN, WAVES } from '../src/renderer/src/game/config/config'
+import { ALL_UNLOCKS, PERKS, PERK_INDEX, closeUnlocks, emptyPerks, sanitizeAbilities, scoreRun, spikeCap, turretCap, unlockMask, type Loadout } from '../src/renderer/src/game/config/progress'
 import { createState } from '../src/renderer/src/game/state'
 import { fireRateMult, maxLevelOf, nextUpgrade, overclockMult, playerStats, spikeStats, turretStats } from '../src/renderer/src/game/stats'
 import type { GameState } from '../src/renderer/src/game/types'
-import { chainBonus, step } from '../src/renderer/src/game/update'
+import { chainBonus, devForceEvent, step } from '../src/renderer/src/game/update'
+import { EVENT_KINDS, eventMods } from '../src/renderer/src/game/events'
 import { STAT } from '../src/renderer/src/game/runstats'
 import { composeWave, createEnemy } from '../src/renderer/src/game/waves'
 
@@ -235,8 +237,8 @@ function checkUnlocks(): boolean {
   actUpgrade(st, st.players[0])
   ok = report('Niveau 3 : le pop-up s’ouvre', st.choice !== null && t.level === 3) && ok
   const p = st.players[0]
-  ok = report('Double canons verrouillé', !applyTurretBranch(st, 6, 5, 1, p) && t.level === 3) && ok
-  ok = report('Canon lourd débloqué (niveau 4)', applyTurretBranch(st, 6, 5, 2, p) && t.level === 4 && t.branch === 2) && ok
+  ok = report('Double canons verrouillé', !applyBranch(st, 6, 5, 1, p) && t.level === 3) && ok
+  ok = report('Canon lourd débloqué (niveau 4)', applyBranch(st, 6, 5, 2, p) && t.level === 4 && t.branch === 2) && ok
   const d4 = turretStats(4, 2).damage
   for (let i = 0; i < 5; i++) actUpgrade(st, p)
   ok = report('Niveau 8 verrouillé sans Canon explosif', t.level === 7 && nextUpgrade(t, p.unlocks)?.locked === true) && ok
@@ -538,8 +540,154 @@ function checkUnlocks(): boolean {
     ok = report('Enchaînement : les derniers monstres restent en jeu', st.enemies.length >= 4) && ok
   }
 
-  // Réparation : 50 % des PV par action, puis 3 s de recharge sur la case
+  // Tesla : trois branches au niveau 4, chacune derrière sa compétence
   {
+    const idle: InputLike = { isDown: () => false, wasPressed: () => false }
+    /** Tesla de niveau 3 en (6, 5), joueur à côté qui la vise. */
+    const tesla3 = (mask: number): GameState => {
+      const st = fresh(mask)
+      placeBuilding(st, 'tesla', 6, 5)
+      for (let i = 0; i < 2; i++) actUpgrade(st, st.players[0])
+      return st
+    }
+    const at = (st: GameState): NonNullable<GameState['grid'][number]> => st.grid[idx(6, 5)]!
+    let st = tesla3(unlockMask(['tesla']))
+    actUpgrade(st, st.players[0])
+    ok = report('Tesla : bloquée au niveau 3 sans branche', at(st).level === 3 && st.choice === null) && ok
+    ok = report('Tesla : une branche exige la Tesla', closeUnlocks(['teslaStasis']).includes('tesla')) && ok
+    st = tesla3(unlockMask(['tesla', 'teslaStasis']))
+    actUpgrade(st, st.players[0])
+    ok = report('Tesla : le pop-up s’ouvre', st.choice?.kind === 'tesla') && ok
+    ok = report('Tesla : branche verrouillée refusée', !applyBranch(st, 6, 5, 1, st.players[0]) && !applyBranch(st, 6, 5, 3, st.players[0])) && ok
+    ok = report('Tesla : branche débloquée acceptée', applyBranch(st, 6, 5, 2, st.players[0]) && at(st).level === 4 && at(st).branch === 2) && ok
+    for (let i = 0; i < 5; i++) actUpgrade(st, st.players[0])
+    ok = report('Tesla : niveau 6 au maximum', at(st).level === TESLA_MAX_LEVEL && at(st).maxHp === TESLA_PATHS[2][5].hp && nextUpgrade(at(st), ALL_UNLOCKS) === null) && ok
+    const tur = fresh(ALL_UNLOCKS)
+    const t3 = placeBuilding(tur, 'turret', 6, 5)
+    upgradeBuilding(tur, t3)
+    upgradeBuilding(tur, t3)
+    ok = report('Tourelle : pas de troisième branche', !applyBranch(tur, 6, 5, 3, tur.players[0]) && t3.level === 3) && ok
+
+    /** Combat contre des monstres très résistants, joueur à l'écart. */
+    const arena = (branch: 1 | 2 | 3): GameState => {
+      const st = tesla3(ALL_UNLOCKS)
+      applyBranch(st, 6, 5, branch, st.players[0])
+      st.players[0].x = 1200
+      st.players[0].y = 680
+      st.phase = 'combat'
+      st.spawnQueue = ['grunt']
+      st.gateTimers = st.gates.map(() => 9999)
+      return st
+    }
+    const add = (st: GameState, kind: 'grunt' | 'brute' | 'boss', x: number, hp = 1e6): ReturnType<typeof createEnemy> => {
+      const e = createEnemy(st, kind, x, 220)
+      e.hp = e.maxHp = hp
+      st.enemies.push(e)
+      return e
+    }
+    st = arena(1)
+    const crowd = Array.from({ length: 8 }, (_, i) => add(st, 'grunt', 320 + i * 24))
+    step(st, STEP, idle)
+    ok = report('Arc en chaîne : 6 ennemis touchés', crowd.filter((e) => e.hp < 1e6).length === 6) && ok
+
+    st = arena(2)
+    const g = add(st, 'grunt', 340)
+    step(st, STEP, idle)
+    const x0 = g.x
+    for (let i = 0; i < 20; i++) step(st, STEP, idle)
+    ok = report('Stase : le monstre est figé', (g.stunT ?? 0) > 0 && g.x === x0) && ok
+    let frozen = 0
+    for (let i = 0; i < 240; i++) {
+      step(st, STEP, idle)
+      if ((g.stunT ?? 0) > 0) frozen++
+      g.x = 340
+      g.y = 220
+    }
+    ok = report('Stase : immunité entre deux paralysies', frozen > 0 && frozen < 100) && ok
+    st = arena(2)
+    const boss = add(st, 'boss', 360)
+    step(st, STEP, idle)
+    const bx = boss.x
+    for (let i = 0; i < 10; i++) step(st, STEP, idle)
+    ok = report('Stase : le boss avance encore', (boss.stunT ?? 0) > 0 && boss.x !== bx) && ok
+
+    st = arena(3)
+    const small = add(st, 'grunt', 300, 1000)
+    const brute = add(st, 'brute', 360)
+    const hits: number[] = []
+    for (let i = 0; i < 60 * 4; i++) {
+      const before = brute.hp
+      step(st, STEP, idle)
+      if (brute.hp < before) hits.push(before - brute.hp)
+      brute.x = 360
+      brute.y = 220
+    }
+    ok = report('Surcharge : vise le plus costaud, ×4 à pleine charge', small.hp === 1000 && Math.abs(hits[hits.length - 1] / hits[0] - 4) < 0.01) && ok
+    const next = add(st, 'brute', 380)
+    brute.hp = 0
+    for (let i = 0; i < 60 && next.hp === 1e6; i++) step(st, STEP, idle)
+    ok = report('Surcharge : la charge repart de zéro', Math.abs(1e6 - next.hp - hits[0]) < 0.01) && ok
+    st.players[0].x = 5 * 40 + 20
+    st.players[0].y = 5 * 40 + 20
+    ok = report('Surcharge : pas de mode de ciblage', !actToggleTarget(st, st.players[0]) && at(st).targeting === 0) && ok
+  }
+
+  // Événements : chacun se lance avec la vague et s'arrête avec elle ; effets propres à l'orage, au blizzard et à la ruée vers l'or
+  {
+    const idle: InputLike = { isDown: () => false, wasPressed: () => false }
+    const launch = (kind: (typeof EVENT_KINDS)[number]): GameState => {
+      const st = createState(1, [loadout(0)])
+      st.wave = 7
+      devForceEvent(st, kind)
+      return st
+    }
+    const ends = EVENT_KINDS.every((kind) => {
+      const st = launch(kind)
+      const started = st.event === kind && st.wave === 8
+      st.spawnQueue = []
+      step(st, STEP, idle)
+      return started && st.event === null && eventMods(st).mobSpeed === 1
+    })
+    ok = report('Événements : commencent et finissent avec la vague', ends) && ok
+
+    ok = report('Ruée vers l’or : plus de monstres', launch('goldrush').waveTotal > launch('storm').waveTotal) && ok
+    const reward = (kind: (typeof EVENT_KINDS)[number]): number => {
+      const st = launch(kind)
+      const g = createEnemy(st, 'grunt', 100, 100)
+      g.hp = 0
+      st.enemies.push(g)
+      const before = st.players[0].gold
+      step(st, STEP, idle)
+      return st.players[0].gold - before
+    }
+    ok = report('Ruée vers l’or : or ×1,75', Math.abs(reward('goldrush') - ENEMIES.grunt.reward * 1.75) < 1e-6 && reward('storm') === ENEMIES.grunt.reward) && ok
+
+    const walked = (kind: (typeof EVENT_KINDS)[number]): number => {
+      const st = launch(kind)
+      const x0 = st.players[0].x
+      for (let i = 0; i < 20; i++) step(st, STEP, { isDown: (c) => c === CONTROLS[0].right, wasPressed: () => false })
+      return st.players[0].x - x0
+    }
+    ok = report('Blizzard : joueur ralenti', walked('blizzard') > 0 && walked('blizzard') < walked('storm')) && ok
+
+    const struck = (kind: (typeof EVENT_KINDS)[number]): number => {
+      const st = launch(kind)
+      st.gateTimers = st.gates.map(() => 9999)
+      st.players[0].x = 1200
+      st.players[0].y = 680
+      const g = createEnemy(st, 'grunt', 60, 60)
+      g.hp = g.maxHp = 1e6
+      st.enemies.push(g)
+      for (let i = 0; i < 60 * 8; i++) step(st, STEP, idle)
+      return 1e6 - g.hp
+    }
+    ok = report('Orage : la foudre blesse les monstres', struck('storm') > 0 && struck('goldrush') === 0) && ok
+  }
+
+  // Réparation : 50 % des PV par action, puis `GAME.repair.cooldown` secondes de recharge sur la case
+  {
+    const { cooldown } = GAME.repair
+    const waitSteps = Math.ceil((cooldown + 0.1) / STEP)
     const st = createState(1, [loadout(0)])
     const p = st.players[0]
     p.gold = 9999
@@ -552,11 +700,11 @@ function checkUnlocks(): boolean {
     const hp0 = w.hp
     ok = report('Réparation : +50 % des PV max', actPlace(st, p, true) && Math.abs(w.hp - (hp0 + w.maxHp * 0.5)) <= 1) && ok
     const hp1 = w.hp
-    ok = report('Réparation : recharge de la case', !actPlace(st, p, true) && w.hp === hp1 && w.repairCd > 2.9) && ok
+    ok = report('Réparation : recharge de la case', !actPlace(st, p, true) && w.hp === hp1 && w.repairCd > cooldown - 0.1) && ok
     const idle: InputLike = { isDown: () => false, wasPressed: () => false }
-    for (let i = 0; i < 190; i++) step(st, STEP, idle)
-    ok = report('Réparation : de nouveau possible après 3 s', actPlace(st, p, true) && w.hp > hp1) && ok
-    for (let i = 0; i < 190; i++) step(st, STEP, idle)
+    for (let i = 0; i < waitSteps; i++) step(st, STEP, idle)
+    ok = report(`Réparation : de nouveau possible après ${cooldown} s`, actPlace(st, p, true) && w.hp > hp1) && ok
+    for (let i = 0; i < waitSteps; i++) step(st, STEP, idle)
     actPlace(st, p, true)
     ok = report('Réparation : plafonnée aux PV max', w.hp <= w.maxHp) && ok
   }
@@ -591,9 +739,12 @@ function checkUnlocks(): boolean {
   ok = report('Biomes : 1 à 5, 6, 10, 11', biomeIndex(1) === 0 && biomeIndex(5) === 0 && biomeIndex(6) === 1 && biomeIndex(10) === 1 && biomeIndex(11) === 2) && ok
   ok = report('Biomes : le dernier se prolonge', biomeIndex(999) === BIOMES.list.length - 1) && ok
 
-  // Points : (kills pondérés + 10 × vague) × (1 + vague / 10)
+  // Points : (kills pondérés + wavePoints × vague) × (1 + vague × waveBonus), valeurs lues dans la configuration
   const score = scoreRun([100, 20, 5, 1, 4, 40, 3], 10)
-  ok = report('Formule de points', score.kills === 100 + 20 + 15 + 15 + 12 + 20 + 12 && score.total === Math.round((score.kills + 100) * 2)) && ok
+  const kp = SCORE.killPoints
+  const kills = 100 * kp.grunt + 20 * kp.runner + 5 * kp.brute + 1 * kp.boss + 4 * kp.splitter + 40 * kp.minion + 3 * kp.spider
+  const total = Math.round((kills + 10 * SCORE.wavePoints) * (1 + 10 * SCORE.waveBonus))
+  ok = report('Formule de points', score.kills === kills && score.total === total) && ok
   return ok
 }
 
