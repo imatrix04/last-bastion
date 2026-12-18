@@ -9,6 +9,7 @@ import { drawPlayer } from './player'
 import { EVENTS } from './config/config'
 import { enemyHidden, lightSources } from './events'
 import { buildingAt, idx } from './grid'
+import { drawTerrain } from './terrainArt'
 import { drawBar, drawEnemy, drawEnemyTrail, drawGlow, drawTurret } from './sprites'
 import { levelName, nextUpgrade } from './stats'
 import { TURRET_PLAIN } from './config/turrets'
@@ -566,6 +567,7 @@ export function render(ctx: CanvasRenderingContext2D, state: GameState, bg: Canv
     ctx.drawImage(bg, 0, 0, WIDTH, HEIGHT)
   }
 
+  drawTerrain(ctx, state)
   drawDecals(ctx, state)
   drawGates(ctx, state)
   const trampled = new Set<number>()

@@ -14,6 +14,8 @@ import { buildingAt, distToRect, idx, isBaseCell } from './grid'
 import { PERK_INDEX, buildUnlocked, spikeCap, turretCap } from './config/progress'
 import { branchUnlocked, investedCost, levelSpec, maxHpOf, nextUpgrade } from './stats'
 import { TURRET_BRANCHES, TURRET_PLAIN_MAX, type Branch } from './config/turrets'
+import { T_ROCK, T_WATER, terrainAt } from './terrain'
+import { STAT } from './runstats'
 import type { Building, GameState, Player } from './types'
 
 export type PlacementStatus = 'ok' | 'repair' | 'upgrade' | 'poor' | 'invalid' | 'occupied' | 'limit' | 'locked'
@@ -80,6 +82,9 @@ const LIMIT_KEYS: Partial<Record<BuildKind, string>> = {
 
 export function placementStatus(state: GameState, p: Player, col: number, row: number): PlacementStatus {
   if (!isBuildable(col, row) || tooFar(p, col, row)) return 'invalid'
+  // Ni rocher ni eau : on ne construit pas dessus (la boue, si)
+  const ground = terrainAt(state, col, row)
+  if (ground === T_ROCK || ground === T_WATER) return 'invalid'
   const existing = buildingAt(state, col, row)
   if (existing) {
     if (existing.hp < existing.maxHp) return 'repair'
@@ -164,6 +169,60 @@ function upgradeFx(state: GameState, b: Building): void {
   addText(state, cx, cy - 40, label, '#ffe082')
 }
 
+/** Prix d'une réparation (partielle) : un quart de l'or investi, au prorata des PV rendus. */
+function repairAmount(b: Building): { amount: number; cost: number } {
+  // Chaque réparation rend une part des PV max (50 % par défaut), puis la case est en recharge.
+  const amount = Math.min(b.maxHp - b.hp, Math.ceil(b.maxHp * GAME.repair.fraction))
+  // Une réparation complète coûte environ un quart de l'or investi dans le bâtiment.
+  return { amount, cost: Math.ceil((investedCost(b) * 0.25 * amount) / b.maxHp) }
+}
+
+/** Répare un bâtiment et fait payer `p`. Faux si l'or manque. `quiet` : pas de son (réparation en masse, un seul son pour le lot). */
+function repairBuilding(state: GameState, p: Player, b: Building, quiet: boolean): boolean {
+  const { amount, cost } = repairAmount(b)
+  if (p.gold < cost) return false
+  const cx = (b.col + 0.5) * TILE
+  const cy = (b.row + 0.5) * TILE
+  p.gold -= cost
+  state.stats[STAT.goldSpent] += cost
+  state.stats[STAT.repairs]++
+  b.hp += amount
+  b.repairCd = GAME.repair.cooldown
+  if (!quiet) repaired(state, cx, cy)
+  addText(state, cx, cy - 20, `+${Math.round((amount / b.maxHp) * 100)} % PV`, '#90caf9')
+  sparks(state, cx, cy, '#80d8ff', 4, 90)
+  burst(state, cx, cy, '#80d8ff', 2, 40, 3)
+  return true
+}
+
+/**
+ * Répare d'un coup les bâtiments abîmés autour du joueur (rayon `GAME.repairAllReach` cases), les plus touchés d'abord,
+ * jusqu'à épuisement de son or. Les bâtiments en recharge sont ignorés.
+ */
+export function actRepairAll(state: GameState, p: Player): boolean {
+  const reach = GAME.repairAllReach * TILE
+  const hurt: Building[] = []
+  for (const b of state.grid) {
+    if (!b || b.hp >= b.maxHp || b.repairCd > 0) continue
+    if (Math.hypot(p.x - (b.col + 0.5) * TILE, p.y - (b.row + 0.5) * TILE) <= reach) hurt.push(b)
+  }
+  if (hurt.length === 0) {
+    addText(state, p.x, p.y - 24, floating('float.nothingToRepair'), '#b0bec5')
+    return false
+  }
+  hurt.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)
+  let done = 0
+  for (const b of hurt) {
+    if (!repairBuilding(state, p, b, done > 0)) continue
+    done++
+  }
+  if (done === 0) {
+    addText(state, p.x, p.y - 24, floating('float.noGold'), '#ff8a65')
+    return false
+  }
+  return true
+}
+
 /** Construit sur la case ciblée, ou répare le bâtiment qui s'y trouve. `press` = front montant de la touche. */
 export function actPlace(state: GameState, p: Player, press: boolean): boolean {
   const { col, row } = buildTarget(p)
@@ -173,6 +232,8 @@ export function actPlace(state: GameState, p: Player, press: boolean): boolean {
     case 'ok': {
       const kind = BUILD_ORDER[p.selected]
       p.gold -= BUILDS[kind].cost
+      state.stats[STAT.goldSpent] += BUILDS[kind].cost
+      state.stats[STAT.built]++
       const b = placeBuilding(state, kind, col, row, p.perks[PERK_INDEX.overclock] ?? 0, p.id)
       b.pop = 0.7
       if (kind === 'barricade' || kind === 'goldmine') wallBuilt(state, cx, cy)
@@ -189,21 +250,10 @@ export function actPlace(state: GameState, p: Player, press: boolean): boolean {
         if (press) addText(state, cx, cy - 20, floating('float.repairIn', Math.ceil(b.repairCd)), '#90caf9')
         return false
       }
-      // Chaque réparation rend une part des PV max (50 % par défaut), puis la case est en recharge.
-      const amount = Math.min(b.maxHp - b.hp, Math.ceil(b.maxHp * GAME.repair.fraction))
-      // Une réparation complète coûte environ un quart de l'or investi dans le bâtiment.
-      const cost = Math.ceil((investedCost(b) * 0.25 * amount) / b.maxHp)
-      if (p.gold < cost) {
+      if (!repairBuilding(state, p, b, false)) {
         if (press) addText(state, p.x, p.y - 24, floating('float.noGold'), '#ff8a65')
         return false
       }
-      p.gold -= cost
-      b.hp += amount
-      b.repairCd = GAME.repair.cooldown
-      repaired(state, cx, cy)
-      addText(state, cx, cy - 20, `+${Math.round((amount / b.maxHp) * 100)} % PV`, '#90caf9')
-      sparks(state, cx, cy, '#80d8ff', 4, 90)
-      burst(state, cx, cy, '#80d8ff', 2, 40, 3)
       return true
     }
     case 'poor':
@@ -264,6 +314,7 @@ export function actUpgrade(state: GameState, p: Player): boolean {
     return true
   }
   p.gold -= next.cost
+  state.stats[STAT.goldSpent] += next.cost
   upgradeBuilding(state, b)
   upgradeFx(state, b)
   return true
@@ -285,6 +336,7 @@ export function applyTurretBranch(state: GameState, col: number, row: number, br
     return false
   }
   player.gold -= cost
+  state.stats[STAT.goldSpent] += cost
   upgradeBuilding(state, b, branch)
   upgradeFx(state, b)
   state.shake = Math.min(1, state.shake + 0.08)

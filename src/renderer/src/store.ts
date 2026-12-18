@@ -103,6 +103,7 @@ const initialHud: HudState = {
   baseMax: BASE.maxHp,
   enemies: 0,
   kills: 0,
+  chain: 0,
   dev: false,
   selected: [0, 0],
   unlocks: [0, 0],

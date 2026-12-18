@@ -866,3 +866,85 @@ textarea {
   --cur-grab: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 28 28'%3E%3Cg fill='black' stroke='black' stroke-opacity='.6' stroke-width='3.6' stroke-linejoin='round'%3E%3Crect x='7' y='12' width='14' height='10' rx='4'/%3E%3Crect x='7' y='5' width='3' height='11' rx='1.5'/%3E%3Crect x='11' y='3' width='3' height='12' rx='1.5'/%3E%3Crect x='15' y='3.5' width='3' height='12' rx='1.5'/%3E%3Crect x='19' y='6' width='3' height='10' rx='1.5'/%3E%3Crect x='3' y='13' width='3' height='8' rx='1.5' transform='rotate(-25 4.5 17)'/%3E%3C/g%3E%3Cg fill='%2310201a' stroke='%237fe7ff' stroke-width='1.3' stroke-linejoin='round'%3E%3Crect x='7' y='12' width='14' height='10' rx='4'/%3E%3Crect x='7' y='5' width='3' height='11' rx='1.5'/%3E%3Crect x='11' y='3' width='3' height='12' rx='1.5'/%3E%3Crect x='15' y='3.5' width='3' height='12' rx='1.5'/%3E%3Crect x='19' y='6' width='3' height='10' rx='1.5'/%3E%3Crect x='3' y='13' width='3' height='8' rx='1.5' transform='rotate(-25 4.5 17)'/%3E%3C/g%3E%3C/svg%3E") 14 14, grab;
   --cur-grabbing: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30' viewBox='0 0 28 28'%3E%3Cg fill='black' stroke='black' stroke-opacity='.6' stroke-width='3.6' stroke-linejoin='round'%3E%3Crect x='6' y='10' width='16' height='11' rx='4'/%3E%3Ccircle cx='9.5' cy='10.5' r='2.2'/%3E%3Ccircle cx='13' cy='9.8' r='2.2'/%3E%3Ccircle cx='16.5' cy='9.8' r='2.2'/%3E%3Ccircle cx='20' cy='10.5' r='2.2'/%3E%3Crect x='8' y='17' width='9' height='3.6' rx='1.8'/%3E%3C/g%3E%3Cg fill='%2310201a' stroke='%237fe7ff' stroke-width='1.3' stroke-linejoin='round'%3E%3Crect x='6' y='10' width='16' height='11' rx='4'/%3E%3Ccircle cx='9.5' cy='10.5' r='2.2'/%3E%3Ccircle cx='13' cy='9.8' r='2.2'/%3E%3Ccircle cx='16.5' cy='9.8' r='2.2'/%3E%3Ccircle cx='20' cy='10.5' r='2.2'/%3E%3Crect x='8' y='17' width='9' height='3.6' rx='1.8'/%3E%3C/g%3E%3C/svg%3E") 14 14, grabbing;
 }
+
+.buildbar .repair-all {
+  margin-left: 0.8em;
+  padding: 0.15em 0.6em;
+  font-size: 0.85em;
+}
+
+/* Enchaîner la vague suivante : discret mais doré, il pulse tant que c'est possible. */
+.chain-btn {
+  pointer-events: auto;
+  margin-left: 0.8em;
+  padding: 0.2em 0.7em;
+  color: var(--gold);
+  border-color: var(--gold);
+  animation: chain-pulse 1.1s ease-in-out infinite;
+}
+@keyframes chain-pulse {
+  50% {
+    box-shadow: 0 0 1.2em -0.2em var(--gold);
+  }
+}
+
+/* Statistiques de fin de partie */
+.run-stats {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7em;
+  margin: 0.4em 0 0.2em;
+  text-align: left;
+}
+.run-stats h3 {
+  margin: 0;
+  font-size: 0.8em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.dmg-bar {
+  display: flex;
+  height: 0.7em;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.08);
+}
+.dmg-bar i {
+  display: block;
+  height: 100%;
+}
+.dmg-legend {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.15em 1em;
+  font-size: 0.85em;
+}
+.dmg-legend span {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+}
+.dmg-legend i {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+}
+.dmg-legend b {
+  margin-left: auto;
+}
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.2em 1.4em;
+  font-size: 0.9em;
+}
+.stat-grid div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.6em;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.1em;
+}
+.stat-grid span {
+  color: var(--muted);
+}

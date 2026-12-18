@@ -53,6 +53,11 @@ export class Input implements InputLike {
     this.releaseLater.add(code)
   }
 
+  /** Ce bouton de souris est-il tenu ? */
+  mouseHeld(button: number): boolean {
+    return this.mouseCodes.has(button)
+  }
+
   mouseUp(button: number): void {
     const code = this.mouseCodes.get(button)
     if (!code) return
@@ -77,7 +82,7 @@ export class Input implements InputLike {
     if (!this.enabled) return
     if (GAME_KEYS.has(e.code)) e.preventDefault()
     const c = CONTROLS[0]
-    if (e.code === c.place || e.code === c.upgrade || e.code === c.remove || e.code === c.target) this.buildKeyUsed = true
+    if (e.code === c.place || e.code === c.upgrade || e.code === c.remove || e.code === c.target || e.code === c.repairAll) this.buildKeyUsed = true
     if (!e.repeat) this.pressed.add(e.code)
     this.down.add(e.code)
   }

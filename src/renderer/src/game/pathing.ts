@@ -1,6 +1,8 @@
 import { BASE, BUILDS, COLS, ROWS } from './config/constants'
 import { idx, inBounds, isBaseCell } from './grid'
 import { breakCostOf } from './stats'
+import { TERRAIN } from './config/config'
+import { T_MUD, T_ROCK, T_WATER } from './terrain'
 import type { GameState } from './types'
 
 const DIRS: ReadonlyArray<readonly [number, number]> = [
@@ -13,9 +15,12 @@ const DIRS: ReadonlyArray<readonly [number, number]> = [
 /** Coût pour entrer dans une case : 1, plus le prix à payer pour casser un bâtiment solide. */
 export function cellCost(state: GameState, col: number, row: number): number {
   if (isBaseCell(col, row)) return 1
+  const t = state.terrain[idx(col, row)]
+  if (t === T_ROCK) return Infinity
+  const ground = t === T_WATER ? 1 + TERRAIN.waterPathCost : t === T_MUD ? 1 + TERRAIN.mudPathCost : 1
   const b = state.grid[idx(col, row)]
-  if (b && BUILDS[b.kind].solid) return 1 + breakCostOf(b)
-  return 1
+  if (b && BUILDS[b.kind].solid) return ground + breakCostOf(b)
+  return ground
 }
 
 /**

@@ -44,6 +44,8 @@ export const GAME = {
   pickReach: 3,
   /** Distance maximale (en cases) entre le joueur et la case visée à la souris pour construire, améliorer ou détruire. */
   mouseReach: 5,
+  /** Rayon (en cases) de la réparation en masse autour du joueur. */
+  repairAllReach: 6,
   /**
    * Réparation : chaque réparation rend `fraction` des PV max du bâtiment (0,5 = 50 %), pour le même prix proportionnel,
    * puis la case est en recharge `cooldown` secondes (on ne peut pas répéter la même case en boucle).
@@ -112,7 +114,9 @@ export const WAVES = {
   /** Fin de vague : or = goldBase + vague × goldPerWave ; la forteresse récupère `baseHeal` de ses PV max. */
   reward: { goldBase: 30, goldPerWave: 12, baseHeal: 0.1 },
   /** Lancer la vague avant la fin du compte à rebours : or par seconde restante. */
-  skipBonusPerSecond: 2
+  skipBonusPerSecond: 2,
+  /** Enchaîner la vague suivante quand il ne reste que `threshold` des monstres : bonus d'or = temps de préparation × bonus par seconde × `mult`. */
+  chain: { threshold: 0.2, mult: 2 }
 }
 
 // ───────────────────────────────────────────────────────────── 4. ENNEMIS
@@ -603,4 +607,30 @@ export const BIOMES: { every: number; fadeSeconds: number; list: readonly BiomeD
       ambient: { color: '#b388ff', count: 40, speed: 14, size: 1.9, drift: 22, rise: true }
     }
   ]
+}
+
+/**
+ * Terrain généré à chaque partie (même graine chez l'hôte et l'invité). Les rochers bloquent tout le monde et ne se construisent pas ;
+ * l'eau ralentit (joueurs et monstres) et ne se construit pas ; la boue ralentit un peu et se construit. Les monstres évitent l'eau et la boue
+ * si un détour coûte moins cher.
+ */
+export const TERRAIN = {
+  enabled: true,
+  /** Nombre d'amas de chaque sorte : [minimum, maximum]. */
+  rockClusters: [5, 8],
+  waterPonds: [2, 4],
+  mudPatches: [3, 5],
+  /** Taille des amas (cases) : [minimum, maximum]. */
+  rockSize: [2, 6],
+  waterSize: [6, 14],
+  mudSize: [5, 10],
+  /** Cases libres gardées de chaque bord de la carte (couloirs d'apparition) et autour de la forteresse. */
+  edgeMargin: 2,
+  baseMargin: 2,
+  /** Multiplicateur de vitesse sur l'eau et sur la boue. */
+  waterSlow: 0.5,
+  mudSlow: 0.72,
+  /** Surcoût de chemin pour les monstres (les rochers sont infranchissables). */
+  waterPathCost: 3,
+  mudPathCost: 1
 }

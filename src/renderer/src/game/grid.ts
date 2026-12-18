@@ -1,4 +1,5 @@
 import { BASE, BUILDS, COLS, ROWS, TILE } from './config/constants'
+import { T_ROCK } from './terrain'
 import type { Building, GameState, Vec } from './types'
 
 export const idx = (col: number, row: number): number => row * COLS + col
@@ -20,6 +21,7 @@ export const isDoor = (b: Building | null): boolean => b !== null && b.kind === 
 export function isSolidCell(state: GameState, col: number, row: number, passDoors = false): boolean {
   if (!inBounds(col, row)) return false
   if (isBaseCell(col, row)) return true
+  if (state.terrain[idx(col, row)] === T_ROCK) return true
   const b = state.grid[idx(col, row)]
   if (b === null) return false
   if (passDoors && isDoor(b)) return false

@@ -1,6 +1,6 @@
 import { session, type SessionEvent } from '../net'
 import { applyTurretBranch } from './build'
-import { BASE, COLS, HEIGHT, ROWS, STEP, WIDTH, type EnemyKind } from './config/constants'
+import { BASE, BUILD_ORDER, COLS, HEIGHT, ROWS, STEP, WIDTH, type EnemyKind } from './config/constants'
 import { spawnEnemy } from './waves'
 import type { Branch } from './config/turrets'
 import { ClientView, LOCAL_ID } from './clientView'
@@ -8,6 +8,7 @@ import { Input } from './input'
 import {
   ACTIONS,
   CODES,
+  MAX_PATH,
   SNAPSHOT_STEPS,
   decodeInput,
   decodePick,
@@ -27,8 +28,8 @@ import { GFX } from './config/graphics'
 import { createBackground, render, type LiveAlert } from './render'
 import { createState } from './state'
 import type { ChoiceRequest, GameState, HudState, RunResult } from './types'
-import { acceptRemotePose, devClearWave, devLaunchWave, devSetWave, step } from './update'
-import { CONTROLS, DEV_ENABLED, type InputLike } from './config/controls'
+import { acceptRemotePose, chainBonus, devClearWave, devLaunchWave, devSetWave, step } from './update'
+import { CONTROLS, DEV_ENABLED, SKIP_WAVE, type InputLike } from './config/controls'
 
 export interface GameCallbacks {
   onHud(hud: HudState): void
@@ -52,6 +53,31 @@ const ALERT_SECONDS = 3
 const MAX_ALERTS = 4
 /** Mode live : nombre maximal d'ennemis à l'écran, pour que les likes ne fassent pas ramer le jeu. */
 const LIVE_ENEMY_CAP = 80
+
+/** Cases traversées de `from` (exclue) à `to` (incluse), en ligne droite (Bresenham). */
+function cellsBetween(from: { col: number; row: number }, to: { col: number; row: number }): { col: number; row: number }[] {
+  const out: { col: number; row: number }[] = []
+  let c = from.col
+  let r = from.row
+  const dc = Math.abs(to.col - c)
+  const dr = Math.abs(to.row - r)
+  const sc = c < to.col ? 1 : -1
+  const sr = r < to.row ? 1 : -1
+  let err = dc - dr
+  while (c !== to.col || r !== to.row) {
+    const e2 = 2 * err
+    if (e2 > -dr) {
+      err -= dr
+      c += sc
+    }
+    if (e2 < dc) {
+      err += dc
+      r += sr
+    }
+    out.push({ col: c, row: r })
+  }
+  return out
+}
 
 export class Game {
   private state: GameState
@@ -121,6 +147,7 @@ export class Game {
     canvas.addEventListener('mouseleave', this.onMouseLeave)
     canvas.addEventListener('mousedown', this.onMouseDown)
     canvas.addEventListener('contextmenu', this.onContextMenu)
+    canvas.addEventListener('wheel', this.onWheel, { passive: false })
     window.addEventListener('mouseup', this.onMouseUp)
   }
 
@@ -130,12 +157,26 @@ export class Game {
     if (code) this.input.tap(code)
   }
 
+  /** Lance la vague suivante (ou l'enchaîne) : même effet que la touche. */
+  skipWave(): void {
+    this.input.tap(SKIP_WAVE)
+  }
+
+  /** Bouton « Tout réparer » de la barre de construction : même effet que la touche. */
+  repairAll(keyIndex: number): void {
+    const code = CONTROLS[keyIndex]?.repairAll
+    if (code) this.input.tap(code)
+  }
+
   // ------------------------------------------------------------------- souris
 
   /** Position de la souris (pixels de la fenêtre) quand elle est sur le jeu, et visée à la souris active (sinon on vise devant le perso). */
   private mouse: { x: number; y: number } | null = null
   private mouseActive = false
   private lastCursor = ''
+  /** Dernière case survolée avec le clic gauche tenu, et (invité) cases traversées pas encore envoyées à l'hôte, en paires colonne, ligne. */
+  private lastCell: { col: number; row: number } | null = null
+  private pendingPath: number[] = []
 
   private onMouseMove = (e: MouseEvent): void => {
     this.mouse = { x: e.clientX, y: e.clientY }
@@ -157,6 +198,17 @@ export class Game {
     this.input.mouseUp(e.button)
   }
 
+  /** Molette : objet de construction précédent / suivant (comme les touches Q et E), en sautant ce qui n'est pas débloqué. */
+  private onWheel = (e: WheelEvent): void => {
+    e.preventDefault()
+    const now = performance.now()
+    // Une molette de souris envoie plusieurs crans d'un coup, un pavé tactile des dizaines d'événements : un cran tous les 90 ms au plus.
+    if (e.deltaY === 0 || now - this.lastWheel < 90) return
+    this.lastWheel = now
+    this.input.tap(e.deltaY > 0 ? CONTROLS[0].next : CONTROLS[0].prev)
+  }
+  private lastWheel = 0
+
   private onContextMenu = (e: MouseEvent): void => {
     e.preventDefault()
   }
@@ -171,6 +223,27 @@ export class Game {
     return col >= 0 && row >= 0 && col < COLS && row < ROWS ? { col, row } : null
   }
 
+  /**
+   * Tracé de murs : clic gauche tenu, la souris glisse de case en case. Toutes les cases traversées (même si la souris va vite)
+   * sont visées à tour de rôle par la simulation : chez l'hôte via la file du joueur, chez l'invité via le message de position.
+   */
+  private trackStroke(me: GameState['players'][number]): void {
+    const cell = me.cursor ?? null
+    const kind = BUILD_ORDER[me.selected]
+    const last = this.lastCell
+    this.lastCell = cell && this.input.mouseHeld(0) ? cell : null
+    if (!cell || !last || !this.input.mouseHeld(0) || (kind !== 'barricade' && kind !== 'spikes')) return
+    if (last.col === cell.col && last.row === cell.row) return
+    const cells = cellsBetween(last, cell)
+    if (this.mode === 'client') {
+      for (const c of cells) if (this.pendingPath.length < MAX_PATH * 2) this.pendingPath.push(c.col, c.row)
+      this.view?.markPose()
+    } else {
+      const queue = (me.cursorQueue ??= [])
+      for (const c of cells) if (queue.length < MAX_PATH) queue.push(c)
+    }
+  }
+
   /** La souris vise pour le joueur de cette machine ; une touche de construction du clavier rend la main au perso. */
   private updateCursor(): void {
     if (this.input.buildKeyUsed) {
@@ -179,6 +252,7 @@ export class Game {
     }
     const me = this.state.players[this.mode === 'client' ? LOCAL_ID : 0]
     me.cursor = this.mouseActive && this.input.enabled ? this.hoveredCell() : null
+    this.trackStroke(me)
     const key = me.cursor ? `${me.cursor.col},${me.cursor.row}` : ''
     if (key !== this.lastCursor) {
       this.lastCursor = key
@@ -206,6 +280,7 @@ export class Game {
     this.canvas.removeEventListener('mouseleave', this.onMouseLeave)
     this.canvas.removeEventListener('mousedown', this.onMouseDown)
     this.canvas.removeEventListener('contextmenu', this.onContextMenu)
+    this.canvas.removeEventListener('wheel', this.onWheel)
     window.removeEventListener('mouseup', this.onMouseUp)
     this.input.dispose()
     this.unsubscribe?.()
@@ -241,7 +316,12 @@ export class Game {
   private onRemotePose(msg: Record<string, unknown>): void {
     const pose = decodePose(msg)
     if (!pose || this.ended) return
-    this.state.players[1].cursor = pose.cursor
+    const remote = this.state.players[1]
+    remote.cursor = pose.cursor
+    if (pose.path.length > 0) {
+      const queue = (remote.cursorQueue ??= [])
+      for (const c of pose.path) if (queue.length < MAX_PATH) queue.push(c)
+    }
     acceptRemotePose(this.state, this.state.players[1], pose.x, pose.y, pose.dirX, pose.dirY)
   }
 
@@ -417,9 +497,11 @@ export class Game {
       }
     }
     // La position (et la case visée) part avant les actions : l'hôte doit connaître la cible quand il traite le clic.
-    const pose = view.poseDue()
+    const path = this.pendingPath
+    const pose = view.poseDue(path.length > 0)
     if (pose) {
-      session.send({ t: 'pos', x: Math.round(pose.x * 10) / 10, y: Math.round(pose.y * 10) / 10, dx: pose.dirX, dy: pose.dirY, cc: pose.cursor ? pose.cursor.col : -1, cr: pose.cursor ? pose.cursor.row : -1 })
+      session.send({ t: 'pos', x: Math.round(pose.x * 10) / 10, y: Math.round(pose.y * 10) / 10, dx: pose.dirX, dy: pose.dirY, cc: pose.cursor ? pose.cursor.col : -1, cr: pose.cursor ? pose.cursor.row : -1, cp: path })
+      this.pendingPath = []
     }
     this.sendInput(skip)
     this.pingTimer -= dt
@@ -462,7 +544,7 @@ export class Game {
       this.ended = true
       this.callbacks.onHud(this.hud())
       const score = scoreRun(this.state.kstats, this.state.wave)
-      this.callbacks.onGameOver({ wave: this.state.wave, kills: this.state.kills, points: score.total, score })
+      this.callbacks.onGameOver({ wave: this.state.wave, kills: this.state.kills, points: score.total, score, stats: this.state.stats.slice() })
       return
     }
     if (this.ended) return
@@ -485,6 +567,7 @@ export class Game {
       baseMax: BASE.maxHp,
       enemies: s.enemies.length + s.spawnQueue.length,
       kills: s.kills,
+      chain: chainBonus(s),
       dev: s.dev,
       selected: s.players.map((p) => p.selected),
       unlocks: s.players.map((p) => p.unlocks),

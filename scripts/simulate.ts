@@ -8,12 +8,13 @@ import { TURRET_BRANCHES, TURRET_MAX_LEVEL, TURRET_PLAIN, turretLevel } from '..
 import { CONTROLS, SKIP_WAVE, type InputLike } from '../src/renderer/src/game/config/controls'
 import { idx, isBaseCell } from '../src/renderer/src/game/grid'
 import { biomeIndex } from '../src/renderer/src/game/biomes'
-import { ABILITY_CONFIG, BIOMES, WAVES } from '../src/renderer/src/game/config/config'
+import { ABILITY_CONFIG, BIOMES, TERRAIN, WAVES } from '../src/renderer/src/game/config/config'
 import { ALL_UNLOCKS, PERKS, PERK_INDEX, emptyPerks, sanitizeAbilities, scoreRun, spikeCap, turretCap, unlockMask, type Loadout } from '../src/renderer/src/game/config/progress'
 import { createState } from '../src/renderer/src/game/state'
 import { fireRateMult, maxLevelOf, nextUpgrade, overclockMult, playerStats, spikeStats, turretStats } from '../src/renderer/src/game/stats'
 import type { GameState } from '../src/renderer/src/game/types'
-import { step } from '../src/renderer/src/game/update'
+import { chainBonus, step } from '../src/renderer/src/game/update'
+import { STAT } from '../src/renderer/src/game/runstats'
 import { composeWave, createEnemy } from '../src/renderer/src/game/waves'
 
 /** Compétences débloquées (et améliorations du joueur au rang demandé). */
@@ -101,6 +102,9 @@ function botPrep(state: GameState, o: Options): void {
     }
   }
 }
+
+// Les scénarios placent leurs bâtiments à des cases précises : on les joue sur une carte sans rochers ni eau.
+TERRAIN.enabled = false
 
 function run(o: Options): { ok: boolean } {
   const state = createState(o.players, [FULL, FULL])
@@ -509,6 +513,29 @@ function checkUnlocks(): boolean {
     const tb = st.grid[idx(13, 5)]
     ok = report('Overclocking : tourelle du joueur qui l’a', !!ta && ta.boost === 4 && fireRateMult(ta) > 1) && ok
     ok = report('Overclocking : pas sur les tourelles de l’autre', !!tb && tb.boost === 0 && fireRateMult(tb) === 1) && ok
+  }
+
+  // Enchaînement : possible quand tous les monstres sont sortis et qu'il en reste 20 % ou moins, il paie la vague puis lance la suivante
+  {
+    const st = createState(1, [loadout(0)])
+    st.phase = 'combat'
+    st.wave = 3
+    st.waveTotal = 20
+    st.spawnQueue = []
+    const press: InputLike = { isDown: () => false, wasPressed: (code) => code === SKIP_WAVE }
+    for (let i = 0; i < 5; i++) st.enemies.push(createEnemy(st, 'grunt', 300 + i * 20, 300))
+    ok = report('Enchaînement : refusé avec plus de 20 % restants', chainBonus(st) === 0) && ok
+    st.enemies.pop()
+    ok = report('Enchaînement : possible à 20 % restants', chainBonus(st) > 0) && ok
+    st.spawnQueue = ['grunt']
+    ok = report('Enchaînement : refusé tant que des monstres doivent sortir', chainBonus(st) === 0) && ok
+    st.spawnQueue = []
+    const gold0 = st.players[0].gold
+    const bonus = chainBonus(st)
+    step(st, STEP, press)
+    ok = report('Enchaînement : vague suivante lancée', st.wave === 4 && st.phase === 'combat' && st.spawnQueue.length > 0 && st.stats[STAT.chained] === 1) && ok
+    ok = report('Enchaînement : or et bonus versés', st.players[0].gold - gold0 >= bonus + 30 + 3 * 12) && ok
+    ok = report('Enchaînement : les derniers monstres restent en jeu', st.enemies.length >= 4) && ok
   }
 
   // Réparation : 50 % des PV par action, puis 3 s de recharge sur la case

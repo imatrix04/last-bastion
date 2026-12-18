@@ -254,6 +254,15 @@ export function Menu(): React.JSX.Element {
                   </td>
                 </tr>
                 <tr>
+                  <td>{t('controls.repairAll')}</td>
+                  <td>
+                    <kbd>{label(CONTROLS[0].repairAll)}</kbd>
+                  </td>
+                  <td>
+                    <kbd>{label(CONTROLS[1].repairAll)}</kbd>
+                  </td>
+                </tr>
+                <tr>
                   <td>{t('controls.demolish')}</td>
                   <td>
                     <kbd>{label(CONTROLS[0].remove)}</kbd>

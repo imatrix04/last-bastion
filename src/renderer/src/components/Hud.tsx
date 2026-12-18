@@ -149,6 +149,11 @@ export function Hud(): React.JSX.Element {
             <>
               {rich('hud.wave', { wave: <b>{hud.wave}</b> })}
               <span className="muted">{t('hud.enemies', { n: hud.enemies })}</span>
+              {hud.chain > 0 && (
+                <button className="chain-btn" onMouseDown={(e) => e.preventDefault()} onClick={() => gameBridge.current?.skipWave()}>
+                  ⚡ {rich('hud.chain', { key: <kbd>{label(SKIP_WAVE)}</kbd>, n: <b>+{hud.chain}</b> })}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -323,8 +328,12 @@ function BuildBar({
             place: <kbd>{label(c.place)}</kbd>,
             upgrade: <kbd>{label(c.upgrade)}</kbd>,
             remove: <kbd>{label(c.remove)}</kbd>,
-            target: <kbd>{label(c.target)}</kbd>
+            target: <kbd>{label(c.target)}</kbd>,
+            repairAll: <kbd>{label(c.repairAll)}</kbd>
           })}
+          <button className="repair-all" onMouseDown={(e) => e.preventDefault()} onClick={() => gameBridge.current?.repairAll(keyIndex)}>
+            🔧 {t('hud.repairAll')} <kbd>{label(c.repairAll)}</kbd>
+          </button>
         </div>
       </div>
     </div>

@@ -3,11 +3,13 @@ import type { Branch } from './turrets'
 import { CONTROLS, SKIP_WAVE, onBindingsChange } from './controls'
 import { isHexColor, sanitizeName, skinIndex } from './appearance'
 import { KILL_KINDS } from './progress'
+import { STAT_COUNT } from '../runstats'
+import { chainBonus } from '../update'
 import { EVENT_KINDS } from '../events'
 import type { FxEvent, GameState } from '../types'
 
 /** À incrémenter à chaque changement du protocole : l'hôte refuse un client d'une autre version. */
-export const PROTO_VERSION = 22
+export const PROTO_VERSION = 25
 export const NET_PORT = 7777
 /** Fréquence d'envoi de l'état du jeu par l'hôte : un état tous les 2 pas de simulation (60 Hz). */
 export const SNAPSHOT_HZ = 30
@@ -19,7 +21,7 @@ export const INTERP_DELAY = 0.1
 // ------------------------------------------------------------------- entrées
 
 /** Ce que le joueur distant envoie : des actions logiques, indépendantes de la disposition du clavier. */
-export const ACTIONS = ['up', 'down', 'left', 'right', 'place', 'upgrade', 'remove', 'target', 'prev', 'next', 's0', 's1', 's2', 's3', 's4', 'a0', 'a1', 'a2', 'skip'] as const
+export const ACTIONS = ['up', 'down', 'left', 'right', 'place', 'upgrade', 'remove', 'target', 'repairAll', 'prev', 'next', 's0', 's1', 's2', 's3', 's4', 'a0', 'a1', 'a2', 'skip'] as const
 export type Action = (typeof ACTIONS)[number]
 const ACTION_SET: ReadonlySet<string> = new Set(ACTIONS)
 
@@ -34,6 +36,7 @@ function codesFor(player: number): Record<Action, string> {
     upgrade: c.upgrade,
     remove: c.remove,
     target: c.target,
+    repairAll: c.repairAll,
     prev: c.prev,
     next: c.next,
     s0: c.slots[0],
@@ -78,6 +81,12 @@ export interface Snap {
   t: 'snap'
   /** Temps de simulation de l'hôte (s) : régulier, c'est lui qui date l'état. */
   ts: number
+  /** Graine du terrain (rochers, eau, boue) : l'invité le recrée à l'identique. */
+  seed: number
+  /** Bonus d'or de l'enchaînement de la vague suivante s'il est possible maintenant, sinon 0. */
+  chain: number
+  /** Statistiques de la partie (voir runstats.ts). */
+  stats: number[]
   /** Or de chaque joueur. */
   gold: number[]
   baseHp: number
@@ -119,6 +128,9 @@ export function encodeSnap(state: GameState): Snap {
   return {
     t: 'snap',
     ts: Math.round(state.time * 1000) / 1000,
+    seed: state.mapSeed,
+    chain: chainBonus(state),
+    stats: state.stats.map((v) => Math.round(v * 10) / 10),
     gold: state.players.map((p) => Math.floor(p.gold)),
     baseHp: Math.ceil(state.baseHp),
     wave: state.wave,
@@ -209,6 +221,9 @@ export function decodeSnap(raw: Record<string, unknown>): Snap | null {
   return {
     t: 'snap',
     ts: num(raw.ts),
+    seed: Math.max(0, Math.floor(num(raw.seed))),
+    chain: Math.max(0, Math.min(100000, Math.floor(num(raw.chain)))),
+    stats: Array.isArray(raw.stats) && raw.stats.length === STAT_COUNT ? raw.stats.map((v) => Math.max(0, num(v))) : [],
     gold: Array.isArray(raw.gold) ? raw.gold.slice(0, 2).map((v) => Math.max(0, num(v))) : [],
     baseHp: num(raw.baseHp),
     wave: num(raw.wave),
@@ -244,14 +259,26 @@ export function decodePick(raw: Record<string, unknown>): { col: number; row: nu
 // ----------------------------------------------------- position, mesure de latence
 
 /** Position du joueur distant, décidée chez lui (l'hôte vérifie avant d'accepter). */
-export function decodePose(raw: Record<string, unknown>): { x: number; y: number; dirX: number; dirY: number; cursor: { col: number; row: number } | null } | null {
-  const { x, y, dx, dy, cc, cr } = raw
+export function decodePose(raw: Record<string, unknown>): { x: number; y: number; dirX: number; dirY: number; cursor: { col: number; row: number } | null; path: { col: number; row: number }[] } | null {
+  const { x, y, dx, dy, cc, cr, cp } = raw
   if (!isNum(x) || !isNum(y)) return null
   const dir = (v: unknown): number => (v === -1 || v === 1 ? v : 0)
   // Case visée à la souris (absente = on vise devant le perso)
   const cursor = isNum(cc) && isNum(cr) && Number.isInteger(cc) && Number.isInteger(cr) && cc >= 0 && cr >= 0 && cc < COLS && cr < ROWS ? { col: cc, row: cr } : null
-  return { x, y, dirX: dir(dx), dirY: dir(dy), cursor }
+  // Cases traversées par la souris depuis le dernier envoi (tracé de murs) : paires colonne, ligne
+  const path: { col: number; row: number }[] = []
+  if (Array.isArray(cp)) {
+    for (let i = 0; i + 1 < cp.length && path.length < MAX_PATH; i += 2) {
+      const c = cp[i]
+      const r = cp[i + 1]
+      if (isNum(c) && isNum(r) && Number.isInteger(c) && Number.isInteger(r) && c >= 0 && r >= 0 && c < COLS && r < ROWS) path.push({ col: c, row: r })
+    }
+  }
+  return { x, y, dirX: dir(dx), dirY: dir(dy), cursor, path }
 }
+
+/** Nombre maximal de cases d'un tracé par message (et dans la file d'un joueur). */
+export const MAX_PATH = 40
 
 /** Mesure de latence : l'invité envoie son horloge `c` et la latence qu'il a mesurée `r` (ms), l'hôte renvoie `c` tel quel. */
 export function decodePing(raw: Record<string, unknown>): { c: number; r: number } | null {

@@ -1,4 +1,4 @@
-import { actPlace, actRemove, actToggleTarget, actUpgrade } from './build'
+import { actPlace, actRemove, actRepairAll, actToggleTarget, actUpgrade } from './build'
 import {
   BASE,
   BUILD_ORDER,
@@ -25,6 +25,8 @@ import { CONTROLS, DEV_ENABLED, DEV_GOLD_PER_SEC, DEV_REWARD_MULT, DEV_TOGGLE, S
 import { floating } from '../i18n'
 import { addText, blast, burst, creatureDied, decal, heavyImpact, muzzle, ring, smoke, sounds, sparks, updateFx, webShot, zap } from './fx'
 import { distToRect, idx, isBaseCell, isSolidCell, resolveTiles } from './grid'
+import { terrainSpeed } from './terrain'
+import { STAT } from './runstats'
 import { advanceEvent, eventMods, litByFlare, playerSight, rollEvent, turretSees } from './events'
 import { computeFlow, nextCell, nextCellAir } from './pathing'
 import { buildUnlocked, killIndex } from './config/progress'
@@ -39,6 +41,7 @@ const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.m
 export function step(state: GameState, dt: number, input: InputLike): void {
   if (state.gameOver) return
   state.time += dt
+  state.stats[STAT.time] = state.time
 
   // Mode développeur : seulement avec `npm run dev` (absent des versions installées).
   if (DEV_ENABLED && input.wasPressed(DEV_TOGGLE)) {
@@ -171,7 +174,8 @@ function fire(
   range: number,
   style: number,
   splash = 0,
-  burn = 0
+  burn = 0,
+  src = 0
 ): void {
   state.bullets.push({
     x,
@@ -182,12 +186,16 @@ function fire(
     damage,
     style,
     splash,
-    burn
+    burn,
+    src
   })
 }
 
-function damageEnemy(e: Enemy, amount: number): void {
-  e.hp -= amount * (1 + (e.mark ?? 0))
+/** Inflige des dégâts (`src` : une STAT de dégâts, pour les statistiques ; seuls les PV réellement retirés comptent). */
+function damageEnemy(state: GameState, e: Enemy, amount: number, src: number): void {
+  const dealt = amount * (1 + (e.mark ?? 0))
+  if (e.hp > 0) state.stats[src] += Math.min(dealt, e.hp)
+  e.hp -= dealt
   e.flash = 0.08
 }
 
@@ -206,6 +214,7 @@ function damageBuilding(state: GameState, b: Building, amount: number): void {
     return
   }
   state.grid[idx(b.col, b.row)] = null
+  state.stats[STAT.lost]++
   if (BUILDS[b.kind].solid) state.flowDirty = true
   burst(state, cx, cy, debrisColor(b), 12, 140)
   smoke(state, cx, cy, '#8d6e63', 4, 60)
@@ -214,6 +223,7 @@ function damageBuilding(state: GameState, b: Building, amount: number): void {
 
 function hitBase(state: GameState, amount: number, from: Enemy): void {
   state.baseHp -= amount
+  state.stats[STAT.baseDamage] += amount
   state.shake = Math.min(1, state.shake + 0.12)
   sparks(state, from.x, from.y, '#ffcc80', 5, 120)
 }
@@ -229,7 +239,7 @@ export function movePlayer(state: GameState, p: Player, ix: number, iy: number, 
   const oy = p.y
   if (ix !== 0 || iy !== 0) {
     const len = Math.hypot(ix, iy)
-    const speed = playerStats(p.perks).speed
+    const speed = playerStats(p.perks).speed * terrainSpeed(state, p.x, p.y)
     p.x += (ix / len) * speed * dt
     p.y += (iy / len) * speed * dt
     if (iy === 0) {
@@ -308,6 +318,16 @@ function updatePlayers(state: GameState, dt: number, input: InputLike): void {
     // Amélioration (une pression = une amélioration)
     if (input.wasPressed(c.upgrade)) actUpgrade(state, p)
     if (input.wasPressed(c.target)) actToggleTarget(state, p)
+    if (input.wasPressed(c.repairAll)) actRepairAll(state, p)
+
+    // Tracé à la souris : chaque case traversée est visée à son tour, sans attendre la recharge de construction
+    const queue = p.cursorQueue
+    if (queue && queue.length > 0) {
+      if (input.isDown(c.place)) {
+        p.cursor = queue.shift()!
+        p.buildCd = 0
+      } else queue.length = 0
+    }
 
     // Construction / réparation / démolition (la touche maintenue répète l'action)
     p.buildCd -= dt
@@ -329,7 +349,7 @@ function updatePlayers(state: GameState, dt: number, input: InputLike): void {
         const spread = (Math.random() - 0.5) * PLAYER_AIM.spread * (1 - ps.lead * PLAYER_AIM.spreadReductionAtMax)
         const angle = p.aim + spread
         const burn = activeBurn(p)
-        fire(state, p.x, p.y, angle, ps.bulletSpeed, ps.damage, ps.range, burn > 0 ? 5 : 0, 0, burn)
+        fire(state, p.x, p.y, angle, ps.bulletSpeed, ps.damage, ps.range, burn > 0 ? 5 : 0, 0, burn, 0)
         muzzle(state, p.x + Math.cos(angle) * 22, p.y + Math.sin(angle) * 22, angle, 0)
         p.shootCd = 1 / ps.fireRate
       }
@@ -358,6 +378,15 @@ function updateWaves(state: GameState, dt: number, input: InputLike): void {
     return
   }
 
+  // Presque tous les monstres sont tombés : on peut enchaîner la vague suivante tout de suite, pour un bonus d'or.
+  if (input.wasPressed(SKIP_WAVE)) {
+    const bonus = chainBonus(state)
+    if (bonus > 0) {
+      chainWave(state, bonus)
+      return
+    }
+  }
+
   if (state.spawnQueue.length > 0) {
     // Chaque entrée a sa propre cadence : plus il y a d'entrées, plus les monstres arrivent nombreux en même temps.
     for (let i = 0; i < state.gates.length && state.spawnQueue.length > 0; i++) {
@@ -373,9 +402,30 @@ function updateWaves(state: GameState, dt: number, input: InputLike): void {
   }
 }
 
+/**
+ * Or promis pour enchaîner la vague suivante (0 = pas possible maintenant) : tous les monstres de la vague sont sortis,
+ * et il n'en reste plus qu'une petite part (`WAVES.chain.threshold` de la vague) debout.
+ */
+export function chainBonus(state: GameState): number {
+  if (state.live || state.gameOver || state.phase !== 'combat' || state.spawnQueue.length > 0 || state.enemies.length === 0) return 0
+  if (state.enemies.length > Math.ceil(state.waveTotal * WAVES.chain.threshold)) return 0
+  return Math.round(PREP_TIME * WAVES.skipBonusPerSecond * WAVES.chain.mult)
+}
+
+/** Termine la vague en cours d'un coup (récompense + bonus) et lance la suivante, les derniers monstres restant en jeu. */
+function chainWave(state: GameState, bonus: number): void {
+  payWave(state, bonus)
+  state.stats[STAT.chained]++
+  addText(state, BASE.col * TILE + (BASE.cols * TILE) / 2, BASE.row * TILE - 52, floating('float.chain', bonus), '#ffd54a')
+  state.gates = pickGates(state.wave + 1)
+  startWave(state)
+}
+
 function startWave(state: GameState): void {
   state.wave += 1
   state.spawnQueue = composeWave(state.wave, state.playerCount)
+  state.waveTotal = state.spawnQueue.length
+  state.waveStart = state.time
   state.event = rollEvent(state.wave)
   // Départs décalés pour que les entrées ne crachent pas toutes au même instant.
   state.gateTimers = state.gates.map((_, i) => 0.5 + i * 0.12)
@@ -406,8 +456,10 @@ export function devClearWave(state: GameState): void {
   state.spawnQueue = []
 }
 
-function endWave(state: GameState): void {
-  const bonus = WAVES.reward.goldBase + state.wave * WAVES.reward.goldPerWave
+/** Récompense d'une vague repoussée (or, mines, soin de la forteresse). `extra` : bonus d'enchaînement. */
+function payWave(state: GameState, extra = 0): void {
+  state.stats[STAT.longestWave] = Math.max(state.stats[STAT.longestWave], Math.round(state.time - state.waveStart))
+  const bonus = WAVES.reward.goldBase + state.wave * WAVES.reward.goldPerWave + extra
   shareGold(state, bonus)
   for (const b of state.grid) if (b && b.kind === 'goldmine') payMine(state, b)
   state.baseHp = Math.min(BASE.maxHp, state.baseHp + BASE.maxHp * WAVES.reward.baseHeal)
@@ -418,6 +470,10 @@ function endWave(state: GameState): void {
     floating('float.waveRepelled', state.wave, bonus),
     '#a5d6a7'
   )
+}
+
+function endWave(state: GameState): void {
+  payWave(state)
   state.phase = 'prep'
   state.event = null
   state.countdown = PREP_TIME
@@ -644,7 +700,9 @@ function updateEnemies(state: GameState, dt: number): void {
     e.vy = 0
     if (e.burnT > 0) {
       e.burnT -= dt
-      e.hp -= e.burnDps * (1 + e.mark) * dt
+      const burnt = e.burnDps * (1 + e.mark) * dt
+      state.stats[STAT.dmgFire] += Math.min(burnt, Math.max(0, e.hp))
+      e.hp -= burnt
       if (e.hp <= 0) continue
     }
     if (e.jump > 0) {
@@ -696,6 +754,7 @@ function updateEnemies(state: GameState, dt: number): void {
     let speed = def.speed * eventMods(state).mobSpeed * pace
     const here = state.grid[idx(col, row)]
     if (here && here.kind === 'spikes') speed *= spikeStats(here.level).slow
+    speed *= terrainSpeed(state, e.x, e.y)
     const tx = (next.col + 0.5) * TILE
     const ty = (next.row + 0.5) * TILE
     const dx = tx - e.x
@@ -839,7 +898,7 @@ function updateTurrets(state: GameState, dt: number): void {
       const my = cy + Math.sin(b.angle) * muzzleLen + Math.cos(b.angle) * lateral
       // Le minigun arrose : léger écart aléatoire à chaque balle.
       const angle = minigun ? b.angle + (Math.random() - 0.5) * MINIGUN.spread : b.angle
-      fire(state, mx, my, angle, stats.bulletSpeed, stats.damage * eventMods(state).turretDamage, stats.range, minigun ? 3 : form === 'explosive' ? 4 : heavy ? 2 : 1, stats.splash ?? 0)
+      fire(state, mx, my, angle, stats.bulletSpeed, stats.damage * eventMods(state).turretDamage, stats.range, minigun ? 3 : form === 'explosive' ? 4 : heavy ? 2 : 1, stats.splash ?? 0, 0, 1)
       muzzle(state, mx, my, angle, form === 'explosive' ? 5 : heavy ? 3 : minigun ? 4 : double ? 2 : 1)
       b.recoil = 1
       if (heavy) state.shake = Math.min(1, state.shake + (form === 'explosive' ? 0.06 : 0.04))
@@ -853,6 +912,7 @@ function payMine(state: GameState, b: Building): void {
   const p = state.players[b.owner] ?? state.players[0]
   const income = goldmineStats(b.level).income
   p.gold += income
+  state.stats[STAT.goldEarned] += income
   b.pop = 0.6
   const cx = (b.col + 0.5) * TILE
   const cy = (b.row + 0.5) * TILE
@@ -889,7 +949,7 @@ function updateTeslas(state: GameState, dt: number): void {
       const from: Enemy = target
       hit.add(from)
       points.push(from.x, from.y)
-      damageEnemy(from, damage)
+      damageEnemy(state, from, damage, STAT.dmgTesla)
       sparks(state, from.x, from.y, '#b3e5fc', 3, 130)
       damage *= stats.falloff
       target = hit.size < stats.targets ? nearestEnemy(state, from.x, from.y, stats.jump, (e) => !hit.has(e) && turretSees(state, cx, cy, e)) : null
@@ -908,19 +968,21 @@ function updateSpikes(state: GameState, dt: number): void {
     const b = state.grid[idx(col, row)]
     if (!b || b.kind !== 'spikes') continue
     const spikes = spikeStats(b.level)
-    e.hp -= spikes.dps * (1 + (e.mark ?? 0)) * dt
+    const spiked = spikes.dps * (1 + (e.mark ?? 0)) * dt
+    state.stats[STAT.dmgSpikes] += Math.min(spiked, Math.max(0, e.hp))
+    e.hp -= spiked
     e.flash = Math.max(e.flash, 0.05)
     damageBuilding(state, b, spikes.wearPerSec * dt)
   }
 }
 
 /** Explosion à l'impact : tous les ennemis dans le rayon sont touchés, de moins en moins fort vers le bord (100 % → 50 %). */
-function explode(state: GameState, x: number, y: number, radius: number, damage: number, color: string): void {
+function explode(state: GameState, x: number, y: number, radius: number, damage: number, color: string, src: number): void {
   for (const e of state.enemies) {
     if (e.hp <= 0) continue
     const d = Math.max(0, Math.hypot(e.x - x, e.y - y) - e.radius)
     if (d > radius) continue
-    damageEnemy(e, damage * (1 - (1 - EXPLOSION.edgeDamage) * (d / radius)))
+    damageEnemy(state, e, damage * (1 - (1 - EXPLOSION.edgeDamage) * (d / radius)), src)
   }
   heavyImpact(state, x, y)
   ring(state, x, y, color, radius)
@@ -932,7 +994,7 @@ function explode(state: GameState, x: number, y: number, radius: number, damage:
 /** Feu sur glace : gros dégâts d'un coup, mais le gel fond (un seul choc par onde de givre). La brûlure continue. */
 function thermalShock(state: GameState, e: Enemy, burnDps: number): void {
   e.chillT = 0
-  damageEnemy(e, burnDps * ABILITY_CONFIG.fireBullets.shockSeconds)
+  damageEnemy(state, e, burnDps * ABILITY_CONFIG.fireBullets.shockSeconds, STAT.dmgFire)
   ring(state, e.x, e.y, '#ffffff', e.radius + 26)
   burst(state, e.x, e.y, '#eceff1', 10, 110)
   sparks(state, e.x, e.y, '#81d4fa', 8, 240)
@@ -957,14 +1019,14 @@ function updateBullets(state: GameState, dt: number): void {
         if (dx * dx + dy * dy <= r * r) {
           const style = BULLET_STYLES[b.style] ?? BULLET_STYLES[0]
           if (b.splash > 0) {
-            explode(state, b.x, b.y, b.splash, b.damage, style.color)
+            explode(state, b.x, b.y, b.splash, b.damage, style.color, b.src === 1 ? STAT.dmgTurret : STAT.dmgPlayer)
           } else if (b.style === 2) {
             sparks(state, b.x, b.y, style.color, 6, 200)
             blast(state, b.x, b.y, 9)
             ring(state, b.x, b.y, style.color, 26)
-            damageEnemy(e, b.damage)
+            damageEnemy(state, e, b.damage, b.src === 1 ? STAT.dmgTurret : STAT.dmgPlayer)
           } else {
-            damageEnemy(e, b.damage)
+            damageEnemy(state, e, b.damage, b.src === 1 ? STAT.dmgTurret : STAT.dmgPlayer)
             sparks(state, b.x, b.y, style.color, 3, 150)
           }
           // Balle enflammée : le monstre brûle (la brûlure repart de zéro à chaque balle, elle ne s'additionne pas).

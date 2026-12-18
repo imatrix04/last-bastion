@@ -18,6 +18,8 @@ export interface Player {
   dirY: number
   /** Case visée à la souris (remplace la case devant le joueur tant qu'elle est définie). */
   cursor?: { col: number; row: number } | null
+  /** Cases traversées par la souris en traçant une ligne de murs : une est visée à chaque pas de simulation (plus de trou si on va vite). */
+  cursorQueue?: { col: number; row: number }[]
   /** Angle de tir (vers l'ennemi le plus proche). */
   aim: number
   selected: number
@@ -138,6 +140,8 @@ export interface Bullet {
   splash: number
   /** Dégâts de brûlure par seconde infligés au monstre touché (0 = balle normale). */
   burn: number
+  /** Qui a tiré (pour les statistiques) : 0 joueur, 1 tourelle. */
+  src?: number
 }
 
 /** 0 éclat carré · 1 étincelle (traînée additive) · 2 fumée · 3 lueur additive */
@@ -254,6 +258,8 @@ export interface HudState {
   /** Ennemis vivants + ennemis restant à faire apparaître. */
   enemies: number
   kills: number
+  /** Bonus d'or de l'enchaînement de la vague suivante, s'il est possible (0 sinon). */
+  chain: number
   /** Mode développeur actif. */
   dev: boolean
   /** Objet de construction sélectionné par joueur. */
@@ -295,6 +301,8 @@ export interface RunResult {
   points: number
   /** Détail du calcul, pour l'affichage. */
   score: { kills: number; waves: number; mult: number }
+  /** Statistiques de la partie (voir runstats.ts). */
+  stats: number[]
 }
 
 export interface GameState {
@@ -338,6 +346,14 @@ export interface GameState {
   eventShown: EventKind | null
   eventLevel: number
   flowDirty: boolean
+  /** Statistiques de la partie (voir runstats.ts). */
+  stats: number[]
+  /** Nombre de monstres de la vague en cours à sa création, et instant où elle a commencé (pour l'enchaînement et la vague la plus longue). */
+  waveTotal: number
+  waveStart: number
+  /** Terrain de la partie (voir terrain.ts) : une valeur par case, et la graine qui l'a produit (envoyée à l'invité). */
+  terrain: Uint8Array
+  mapSeed: number
   nextEnemyId: number
   kills: number
   /** Mode développeur : or rapide (touche F9, local et hôte). */

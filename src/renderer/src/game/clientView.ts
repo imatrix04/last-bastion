@@ -1,4 +1,5 @@
 import { buildTarget, tooFar } from './build'
+import { applyTerrain } from './terrain'
 import { BASE, BULLET_STYLES, ENEMIES, HEIGHT, OVERCLOCK_LEVELS, TILE, WIDTH } from './config/constants'
 import { abilityHud } from './abilities'
 import { CONTROLS, type InputLike } from './config/controls'
@@ -63,6 +64,8 @@ export class ClientView {
   private moving = false
   private stillFor = 0
   private poseNeeded = false
+  /** Bonus d'enchaînement annoncé par l'hôte (0 = pas possible). */
+  private chain = 0
   private lastPose = 0
   private hostPose = { x: 0, y: 0 }
   private queued = 0
@@ -83,6 +86,11 @@ export class ClientView {
     if (!this.ready) this.offset = sample
     else this.offset = sample < this.offset ? sample : this.offset + (sample - this.offset) * 0.02
     this.jitter += (Math.max(0, sample - this.offset) - this.jitter) * 0.05
+
+    // Terrain : même graine que l'hôte, donc mêmes rochers, mares et boue.
+    if (s.seed !== st.mapSeed) applyTerrain(st, s.seed)
+    this.chain = s.chain
+    if (s.stats.length > 0) st.stats = s.stats
 
     // Ce qui n'a pas besoin d'être interpolé s'affiche tout de suite.
     st.baseHp = s.baseHp
@@ -233,11 +241,13 @@ export class ClientView {
   }
 
   /** Position à envoyer à l'hôte (au plus 30 fois par seconde en mouvement, plus une dernière à l'arrêt), sinon null. */
-  poseDue(): Pose | null {
+  poseDue(force = false): Pose | null {
     if (!this.ready) return null
     const now = performance.now() / 1000
-    if (!this.moving && !this.poseNeeded) return null
-    if (this.moving && now - this.lastPose < POSE_EVERY) return null
+    if (!force) {
+      if (!this.moving && !this.poseNeeded) return null
+      if (this.moving && now - this.lastPose < POSE_EVERY) return null
+    }
     this.lastPose = now
     this.poseNeeded = this.moving
     const p = this.state.players[LOCAL_ID]
@@ -434,6 +444,7 @@ export class ClientView {
       baseMax: BASE.maxHp,
       enemies: this.enemies.size + this.queued,
       kills: st.kills,
+      chain: this.chain,
       dev: false,
       selected: st.players.map((p) => p.selected),
       unlocks: st.players.map((p) => p.unlocks),

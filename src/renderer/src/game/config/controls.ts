@@ -11,6 +11,8 @@ export interface PlayerControls {
   remove: string
   /** Change la cible de la tourelle visée : ennemi le plus proche d'elle / de la forteresse. */
   target: string
+  /** Répare d'un coup tous les bâtiments abîmés autour du joueur. */
+  repairAll: string
   prev: string
   next: string
   /** Sélection directe des 5 objets de construction. */
@@ -29,6 +31,7 @@ export const CONTROLS: PlayerControls[] = [
     upgrade: 'KeyR',
     remove: 'Backspace',
     target: 'KeyG',
+    repairAll: 'KeyT',
     prev: 'KeyQ',
     next: 'KeyE',
     slots: ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'],
@@ -43,6 +46,7 @@ export const CONTROLS: PlayerControls[] = [
     upgrade: 'ShiftRight',
     remove: 'Delete',
     target: 'Numpad0',
+    repairAll: 'Numpad9',
     prev: 'Comma',
     next: 'Period',
     slots: ['Numpad1', 'Numpad2', 'Numpad3', 'Numpad7', 'Numpad8'],
@@ -75,7 +79,7 @@ export const GAME_KEYS: Set<string> = new Set()
 // ------------------------------------------------------------------ touches modifiables
 
 /** Actions propres à chaque joueur. */
-export const BIND_ACTIONS = ['up', 'down', 'left', 'right', 'place', 'upgrade', 'remove', 'target', 'prev', 'next', 's0', 's1', 's2', 's3', 's4', 'a0', 'a1', 'a2'] as const
+export const BIND_ACTIONS = ['up', 'down', 'left', 'right', 'place', 'upgrade', 'remove', 'target', 'repairAll', 'prev', 'next', 's0', 's1', 's2', 's3', 's4', 'a0', 'a1', 'a2'] as const
 export type BindAction = (typeof BIND_ACTIONS)[number]
 /** `0.up` : monter du joueur 1 · `skip` / `fold` : touches communes aux deux joueurs. */
 export type BindId = `${0 | 1}.${BindAction}` | 'skip' | 'fold'
@@ -124,7 +128,7 @@ function write(id: BindId, code: string): void {
 
 function refresh(save: boolean): void {
   GAME_KEYS.clear()
-  for (const c of CONTROLS) for (const k of [c.up, c.down, c.left, c.right, c.place, c.upgrade, c.remove, c.target, c.prev, c.next, ...c.slots, ...c.abilities]) GAME_KEYS.add(k)
+  for (const c of CONTROLS) for (const k of [c.up, c.down, c.left, c.right, c.place, c.upgrade, c.remove, c.target, c.repairAll, c.prev, c.next, ...c.slots, ...c.abilities]) GAME_KEYS.add(k)
   GAME_KEYS.add(SKIP_WAVE)
   GAME_KEYS.add(DEV_TOGGLE)
   if (save) {
