@@ -1,4 +1,4 @@
-import { buildTarget } from './build'
+import { buildTarget, tooFar } from './build'
 import { BASE, BULLET_STYLES, ENEMIES, HEIGHT, OVERCLOCK_LEVELS, TILE, WIDTH } from './config/constants'
 import { abilityHud } from './abilities'
 import { CONTROLS, type InputLike } from './config/controls'
@@ -22,6 +22,8 @@ export interface Pose {
   y: number
   dirX: number
   dirY: number
+  /** Case visée à la souris, ou null. */
+  cursor: { col: number; row: number } | null
 }
 
 /** Un état reçu de l'hôte, daté avec le temps de simulation de l'hôte (régulier, contrairement à l'arrivée des paquets). */
@@ -222,6 +224,7 @@ export class ClientView {
   choiceRequest(): ChoiceRequest | null {
     const p = this.state.players[LOCAL_ID]
     const { col, row } = buildTarget(p)
+    if (tooFar(p, col, row)) return null
     const b = buildingAt(this.state, col, row)
     if (!b || b.kind !== 'turret' || b.level !== TURRET_PLAIN_MAX || b.owner !== LOCAL_ID) return null
     const next = nextUpgrade(b, p.unlocks)
@@ -238,7 +241,12 @@ export class ClientView {
     this.lastPose = now
     this.poseNeeded = this.moving
     const p = this.state.players[LOCAL_ID]
-    return { x: p.x, y: p.y, dirX: p.dirX, dirY: p.dirY }
+    return { x: p.x, y: p.y, dirX: p.dirX, dirY: p.dirY, cursor: p.cursor ?? null }
+  }
+
+  /** La case visée à la souris a changé : l'hôte doit le savoir avant la prochaine action. */
+  markPose(): void {
+    this.poseNeeded = true
   }
 
   /** Appelé à chaque image avec le temps écoulé. */
@@ -385,6 +393,10 @@ export class ClientView {
       partner.aim = pa[2]
       partner.dirX = pa[4]
       partner.dirY = pa[5]
+      const base = 6 + 2 * partner.abilityOn.length
+      const cc = pa[base + 1] ?? 0
+      const cr = pa[base + 2] ?? 0
+      partner.cursor = cc > 0 && cr > 0 ? { col: cc - 1, row: cr - 1 } : null
     }
 
     // --- Tirs : position exacte à l'heure affichée (position reçue + vitesse × temps écoulé depuis cet état)

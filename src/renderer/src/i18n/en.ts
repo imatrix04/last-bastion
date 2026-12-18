@@ -63,7 +63,7 @@ export const en: Record<keyof typeof fr, string> = {
   'controls.abilities': 'Active abilities',
   'controls.direct': 'Pick item directly',
   'controls.hint':
-    'You shoot the nearest enemy automatically (a Spitter in range takes priority) and build on the tile in front of you. Calling the wave early ({skip}) gives a bonus · Pause {pause} · Fullscreen {full}',
+    'You shoot the nearest enemy automatically (a Spitter in range takes priority) and build on the tile in front of you, or with the mouse (left click: build / repair · right click: upgrade · middle click: demolish). Calling the wave early ({skip}) gives a bonus · Pause {pause} · Fullscreen {full}',
 
   // ------------------------------------------------------------------ settings
   'settings.title': 'Settings',

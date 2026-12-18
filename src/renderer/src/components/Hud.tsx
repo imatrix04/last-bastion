@@ -9,6 +9,7 @@ import type { AbilityHud } from '../game/types'
 import { Coin } from './Coin'
 import { HudIcon } from './HudIcons'
 import { PERK_ICONS } from './icons'
+import { gameBridge } from '../game/gameBridge'
 import { useStore } from '../store'
 import { useKeyLabels } from '../useKeyLabels'
 
@@ -297,7 +298,13 @@ function BuildBar({
             const def = BUILDS[kind]
             const cls = ['slot', i === selected ? 'on' : '', gold < def.cost ? 'poor' : ''].join(' ')
             return (
-              <div key={kind} className={cls} style={{ '--i': i } as CSSProperties}>
+              <div
+                key={kind}
+                className={cls}
+                style={{ '--i': i } as CSSProperties}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => gameBridge.current?.selectBuild(keyIndex, i)}
+              >
                 <span className="num">{i + 1}</span>
                 <HudIcon name={kind} className="glyph" />
                 <span className="name">{t(def.nameKey)}</span>

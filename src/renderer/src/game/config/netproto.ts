@@ -1,4 +1,4 @@
-import { BUILD_ORDER, type BuildKind, type EnemyKind } from './constants'
+import { BUILD_ORDER, COLS, ROWS, type BuildKind, type EnemyKind } from './constants'
 import type { Branch } from './turrets'
 import { CONTROLS, SKIP_WAVE, onBindingsChange } from './controls'
 import { isHexColor, sanitizeName, skinIndex } from './appearance'
@@ -7,7 +7,7 @@ import { EVENT_KINDS } from '../events'
 import type { FxEvent, GameState } from '../types'
 
 /** À incrémenter à chaque changement du protocole : l'hôte refuse un client d'une autre version. */
-export const PROTO_VERSION = 21
+export const PROTO_VERSION = 22
 export const NET_PORT = 7777
 /** Fréquence d'envoi de l'état du jeu par l'hôte : un état tous les 2 pas de simulation (60 Hz). */
 export const SNAPSHOT_HZ = 30
@@ -95,7 +95,7 @@ export interface Snap {
   ev: number
   /** Kills par type (ordre de KILL_KINDS) : sert au calcul des points de fin de partie chez l'invité. */
   kstats: number[]
-  /** [x, y, angle de tir, objet sélectionné, dirX, dirY, puis pour chaque emplacement de capacité : durée active restante, recharge restante (s)] */
+  /** [x, y, angle de tir, objet sélectionné, dirX, dirY, puis pour chaque emplacement de capacité : durée active restante, recharge restante (s), puis en feu, puis colonne + 1 et ligne + 1 de la case visée à la souris (0 = aucune)] */
   players: number[][]
   /** Apparence de chaque joueur : [couleur « #rrggbb », index du chapeau, index du canon, pseudo] */
   looks: Array<[string, number, number, number, string]>
@@ -138,7 +138,7 @@ export function encodeSnap(state: GameState): Snap {
       skinIndex(p.look.trail),
       p.look.name
     ]),
-    players: state.players.map((p) => [r1(p.x), r1(p.y), Math.round(p.aim * 100) / 100, p.selected, p.dirX, p.dirY, ...p.abilityOn.flatMap((on, i) => [r1(on), r1(p.abilityCd[i])]), p.onFire ? 1 : 0]),
+    players: state.players.map((p) => [r1(p.x), r1(p.y), Math.round(p.aim * 100) / 100, p.selected, p.dirX, p.dirY, ...p.abilityOn.flatMap((on, i) => [r1(on), r1(p.abilityCd[i])]), p.onFire ? 1 : 0, p.cursor ? p.cursor.col + 1 : 0, p.cursor ? p.cursor.row + 1 : 0]),
     flares: state.flares.map((f) => [Math.round(f.x), Math.round(f.y), r1(f.t), f.dur, f.r]),
     enemies: state.enemies.map((e) => [e.id, ENEMY_KINDS.indexOf(e.kind), r1(e.x), r1(e.y), Math.ceil(e.hp), e.maxHp, (e.flash > 0 ? 1 : 0) | (e.attacking ? 2 : 0) | (e.cast > 0 ? 4 : 0) | (e.burnT > 0 ? 8 : 0) | (e.jump > 0 ? 16 : 0) | ((e.chillT ?? 0) > 0 ? 32 : 0)]),
     bullets: state.bullets.map((b) => [Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), b.style]),
@@ -244,11 +244,13 @@ export function decodePick(raw: Record<string, unknown>): { col: number; row: nu
 // ----------------------------------------------------- position, mesure de latence
 
 /** Position du joueur distant, décidée chez lui (l'hôte vérifie avant d'accepter). */
-export function decodePose(raw: Record<string, unknown>): { x: number; y: number; dirX: number; dirY: number } | null {
-  const { x, y, dx, dy } = raw
+export function decodePose(raw: Record<string, unknown>): { x: number; y: number; dirX: number; dirY: number; cursor: { col: number; row: number } | null } | null {
+  const { x, y, dx, dy, cc, cr } = raw
   if (!isNum(x) || !isNum(y)) return null
   const dir = (v: unknown): number => (v === -1 || v === 1 ? v : 0)
-  return { x, y, dirX: dir(dx), dirY: dir(dy) }
+  // Case visée à la souris (absente = on vise devant le perso)
+  const cursor = isNum(cc) && isNum(cr) && Number.isInteger(cc) && Number.isInteger(cr) && cc >= 0 && cr >= 0 && cc < COLS && cr < ROWS ? { col: cc, row: cr } : null
+  return { x, y, dirX: dir(dx), dirY: dir(dy), cursor }
 }
 
 /** Mesure de latence : l'invité envoie son horloge `c` et la latence qu'il a mesurée `r` (ms), l'hôte renvoie `c` tel quel. */

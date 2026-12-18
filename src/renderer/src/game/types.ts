@@ -16,6 +16,8 @@ export interface Player {
   /** Direction cardinale visée pour construire (une case devant le joueur). */
   dirX: number
   dirY: number
+  /** Case visée à la souris (remplace la case devant le joueur tant qu'elle est définie). */
+  cursor?: { col: number; row: number } | null
   /** Angle de tir (vers l'ennemi le plus proche). */
   aim: number
   selected: number

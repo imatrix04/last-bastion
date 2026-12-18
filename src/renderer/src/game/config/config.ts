@@ -42,6 +42,8 @@ export const GAME = {
   buildRepeat: 0.14,
   /** Distance (en cases) à laquelle un joueur en ligne peut choisir la branche d'une tourelle. */
   pickReach: 3,
+  /** Distance maximale (en cases) entre le joueur et la case visée à la souris pour construire, améliorer ou détruire. */
+  mouseReach: 5,
   /**
    * Réparation : chaque réparation rend `fraction` des PV max du bâtiment (0,5 = 50 %), pour le même prix proportionnel,
    * puis la case est en recharge `cooldown` secondes (on ne peut pas répéter la même case en boucle).

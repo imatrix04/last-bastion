@@ -1,9 +1,9 @@
 import { session, type SessionEvent } from '../net'
 import { applyTurretBranch } from './build'
-import { BASE, HEIGHT, STEP, WIDTH, type EnemyKind } from './config/constants'
+import { BASE, COLS, HEIGHT, ROWS, STEP, WIDTH, type EnemyKind } from './config/constants'
 import { spawnEnemy } from './waves'
 import type { Branch } from './config/turrets'
-import { ClientView } from './clientView'
+import { ClientView, LOCAL_ID } from './clientView'
 import { Input } from './input'
 import {
   ACTIONS,
@@ -28,7 +28,7 @@ import { createBackground, render, type LiveAlert } from './render'
 import { createState } from './state'
 import type { ChoiceRequest, GameState, HudState, RunResult } from './types'
 import { acceptRemotePose, devClearWave, devLaunchWave, devSetWave, step } from './update'
-import { DEV_ENABLED, type InputLike } from './config/controls'
+import { CONTROLS, DEV_ENABLED, type InputLike } from './config/controls'
 
 export interface GameCallbacks {
   onHud(hud: HudState): void
@@ -116,6 +116,74 @@ export class Game {
     this.observer = new ResizeObserver(() => this.resize())
     this.observer.observe(canvas)
     this.resize()
+
+    canvas.addEventListener('mousemove', this.onMouseMove)
+    canvas.addEventListener('mouseleave', this.onMouseLeave)
+    canvas.addEventListener('mousedown', this.onMouseDown)
+    canvas.addEventListener('contextmenu', this.onContextMenu)
+    window.addEventListener('mouseup', this.onMouseUp)
+  }
+
+  /** Clic sur une case de la barre de construction : même effet que la touche du numéro (`keyIndex` = jeu de touches du joueur). */
+  selectBuild(keyIndex: number, slot: number): void {
+    const code = CONTROLS[keyIndex]?.slots[slot]
+    if (code) this.input.tap(code)
+  }
+
+  // ------------------------------------------------------------------- souris
+
+  /** Position de la souris (pixels de la fenêtre) quand elle est sur le jeu, et visée à la souris active (sinon on vise devant le perso). */
+  private mouse: { x: number; y: number } | null = null
+  private mouseActive = false
+  private lastCursor = ''
+
+  private onMouseMove = (e: MouseEvent): void => {
+    this.mouse = { x: e.clientX, y: e.clientY }
+    this.mouseActive = true
+  }
+
+  private onMouseLeave = (): void => {
+    this.mouse = null
+  }
+
+  private onMouseDown = (e: MouseEvent): void => {
+    this.mouse = { x: e.clientX, y: e.clientY }
+    this.mouseActive = true
+    if (e.button === 1) e.preventDefault() // pas de défilement automatique au clic milieu
+    this.input.mouseDown(e.button)
+  }
+
+  private onMouseUp = (e: MouseEvent): void => {
+    this.input.mouseUp(e.button)
+  }
+
+  private onContextMenu = (e: MouseEvent): void => {
+    e.preventDefault()
+  }
+
+  /** Case survolée par la souris, ou null (hors du jeu, hors de la carte). */
+  private hoveredCell(): { col: number; row: number } | null {
+    if (!this.mouse) return null
+    const rect = this.canvas.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return null
+    const col = Math.floor(((this.mouse.x - rect.left) / rect.width) * COLS)
+    const row = Math.floor(((this.mouse.y - rect.top) / rect.height) * ROWS)
+    return col >= 0 && row >= 0 && col < COLS && row < ROWS ? { col, row } : null
+  }
+
+  /** La souris vise pour le joueur de cette machine ; une touche de construction du clavier rend la main au perso. */
+  private updateCursor(): void {
+    if (this.input.buildKeyUsed) {
+      this.input.buildKeyUsed = false
+      this.mouseActive = false
+    }
+    const me = this.state.players[this.mode === 'client' ? LOCAL_ID : 0]
+    me.cursor = this.mouseActive && this.input.enabled ? this.hoveredCell() : null
+    const key = me.cursor ? `${me.cursor.col},${me.cursor.row}` : ''
+    if (key !== this.lastCursor) {
+      this.lastCursor = key
+      this.view?.markPose()
+    }
   }
 
   start(): void {
@@ -134,6 +202,11 @@ export class Game {
   destroy(): void {
     cancelAnimationFrame(this.raf)
     this.observer.disconnect()
+    this.canvas.removeEventListener('mousemove', this.onMouseMove)
+    this.canvas.removeEventListener('mouseleave', this.onMouseLeave)
+    this.canvas.removeEventListener('mousedown', this.onMouseDown)
+    this.canvas.removeEventListener('contextmenu', this.onContextMenu)
+    window.removeEventListener('mouseup', this.onMouseUp)
     this.input.dispose()
     this.unsubscribe?.()
   }
@@ -167,7 +240,9 @@ export class Game {
   /** Position annoncée par le joueur distant : acceptée si plausible (voir acceptRemotePose). */
   private onRemotePose(msg: Record<string, unknown>): void {
     const pose = decodePose(msg)
-    if (pose && !this.ended) acceptRemotePose(this.state, this.state.players[1], pose.x, pose.y, pose.dirX, pose.dirY)
+    if (!pose || this.ended) return
+    this.state.players[1].cursor = pose.cursor
+    acceptRemotePose(this.state, this.state.players[1], pose.x, pose.y, pose.dirX, pose.dirY)
   }
 
   /** Mesure de latence : on renvoie l'horloge de l'invité telle quelle, et on retient la latence qu'il a mesurée. */
@@ -269,6 +344,7 @@ export class Game {
     const dt = Math.min(0.1, (now - this.last) / 1000)
     this.last = now
 
+    this.updateCursor()
     if (this.mode === 'client') this.frameClient(dt)
     else this.frameSim(dt)
 
@@ -340,9 +416,12 @@ export class Game {
         skip = 'upgrade'
       }
     }
-    this.sendInput(skip)
+    // La position (et la case visée) part avant les actions : l'hôte doit connaître la cible quand il traite le clic.
     const pose = view.poseDue()
-    if (pose) session.send({ t: 'pos', x: Math.round(pose.x * 10) / 10, y: Math.round(pose.y * 10) / 10, dx: pose.dirX, dy: pose.dirY })
+    if (pose) {
+      session.send({ t: 'pos', x: Math.round(pose.x * 10) / 10, y: Math.round(pose.y * 10) / 10, dx: pose.dirX, dy: pose.dirY, cc: pose.cursor ? pose.cursor.col : -1, cr: pose.cursor ? pose.cursor.row : -1 })
+    }
+    this.sendInput(skip)
     this.pingTimer -= dt
     if (this.pingTimer <= 0) {
       this.pingTimer = 1

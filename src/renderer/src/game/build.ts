@@ -19,11 +19,22 @@ import type { Building, GameState, Player } from './types'
 export type PlacementStatus = 'ok' | 'repair' | 'upgrade' | 'poor' | 'invalid' | 'occupied' | 'limit' | 'locked'
 
 /** Distance maximale (en cases) entre un joueur et la tourelle qu'il spécialise à distance. */
-const PICK_REACH = GAME.pickReach
+const PICK_REACH = Math.max(GAME.pickReach, GAME.mouseReach)
 
-/** Case ciblée : celle juste devant le joueur. */
+/** Case ciblée : celle visée à la souris si elle est active, sinon celle juste devant le joueur. */
 export function buildTarget(p: Player): { col: number; row: number } {
+  if (p.cursor) return p.cursor
   return { col: Math.floor(p.x / TILE) + p.dirX, row: Math.floor(p.y / TILE) + p.dirY }
+}
+
+/** Case visée à la souris trop loin du joueur (la case devant lui est toujours à portée). */
+export function tooFar(p: Player, col: number, row: number): boolean {
+  if (!p.cursor || p.cursor.col !== col || p.cursor.row !== row) return false
+  return Math.hypot(p.x - (col + 0.5) * TILE, p.y - (row + 0.5) * TILE) > GAME.mouseReach * TILE
+}
+
+function farWarning(state: GameState, col: number, row: number): void {
+  addText(state, (col + 0.5) * TILE, (row + 0.5) * TILE - 20, floating('float.invalid'), '#ff8a65')
 }
 
 /** On laisse libres le bord de la carte (couloirs d'apparition) et la forteresse. */
@@ -68,7 +79,7 @@ const LIMIT_KEYS: Partial<Record<BuildKind, string>> = {
 }
 
 export function placementStatus(state: GameState, p: Player, col: number, row: number): PlacementStatus {
-  if (!isBuildable(col, row)) return 'invalid'
+  if (!isBuildable(col, row) || tooFar(p, col, row)) return 'invalid'
   const existing = buildingAt(state, col, row)
   if (existing) {
     if (existing.hp < existing.maxHp) return 'repair'
@@ -180,8 +191,8 @@ export function actPlace(state: GameState, p: Player, press: boolean): boolean {
       }
       // Chaque réparation rend une part des PV max (50 % par défaut), puis la case est en recharge.
       const amount = Math.min(b.maxHp - b.hp, Math.ceil(b.maxHp * GAME.repair.fraction))
-      // Une réparation complète coûte environ la moitié de l'or investi dans le bâtiment.
-      const cost = Math.ceil((investedCost(b) * 0.5 * amount) / b.maxHp)
+      // Une réparation complète coûte environ un quart de l'or investi dans le bâtiment.
+      const cost = Math.ceil((investedCost(b) * 0.25 * amount) / b.maxHp)
       if (p.gold < cost) {
         if (press) addText(state, p.x, p.y - 24, floating('float.noGold'), '#ff8a65')
         return false
@@ -222,6 +233,10 @@ export function actPlace(state: GameState, p: Player, press: boolean): boolean {
  */
 export function actUpgrade(state: GameState, p: Player): boolean {
   const { col, row } = buildTarget(p)
+  if (tooFar(p, col, row)) {
+    farWarning(state, col, row)
+    return false
+  }
   const b = buildingAt(state, col, row)
   if (!b) {
     addText(state, p.x, p.y - 24, floating('float.nothingToUpgrade'), '#b0bec5')
@@ -279,6 +294,10 @@ export function applyTurretBranch(state: GameState, col: number, row: number, br
 /** Bascule la tourelle ciblée entre « ennemi le plus proche d'elle » et « ennemi le plus proche de la forteresse ». */
 export function actToggleTarget(state: GameState, p: Player): boolean {
   const { col, row } = buildTarget(p)
+  if (tooFar(p, col, row)) {
+    farWarning(state, col, row)
+    return false
+  }
   const b = buildingAt(state, col, row)
   if (!b || (b.kind !== 'turret' && b.kind !== 'tesla' && b.kind !== 'barricade')) {
     addText(state, p.x, p.y - 24, floating('float.aimTurret'), '#b0bec5')
@@ -304,6 +323,10 @@ export function actToggleTarget(state: GameState, p: Player): boolean {
 /** Démolit le bâtiment ciblé (le sien) et rembourse une partie de l'or investi selon son état. */
 export function actRemove(state: GameState, p: Player): boolean {
   const { col, row } = buildTarget(p)
+  if (tooFar(p, col, row)) {
+    farWarning(state, col, row)
+    return false
+  }
   const b = buildingAt(state, col, row)
   if (!b) return false
   if (b.owner !== p.id) {

@@ -54,7 +54,7 @@ button {
   border: 1px solid var(--line);
   border-radius: 2px;
   padding: 0.65em 1.2em;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   transition:
     background 0.12s,
     border-color 0.12s,
@@ -71,7 +71,7 @@ input:focus-visible {
 }
 button:disabled {
   opacity: 0.45;
-  cursor: default;
+  cursor: var(--cur-default);
 }
 button.primary {
   background: var(--gold);
@@ -367,7 +367,7 @@ h4 {
   display: block;
   width: 100%;
   height: 100%;
-  cursor: crosshair;
+  cursor: var(--cur-aim);
 }
 
 .hero-meta {
@@ -544,12 +544,12 @@ table.controls td:first-child {
   overflow: clip;
   background: #09120e;
   border: 1px solid var(--line);
-  cursor: grab;
+  cursor: var(--cur-grab);
   touch-action: none;
 }
 .sm.dragging,
 .sm.dragging button {
-  cursor: grabbing;
+  cursor: var(--cur-grabbing);
 }
 .sm-world {
   position: absolute;
@@ -601,7 +601,7 @@ table.controls td:first-child {
   border-radius: 0;
   color: var(--text);
   text-align: center;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 .sm-node:hover:not(:disabled),
 .sm-gate:hover:not(:disabled) {
@@ -762,7 +762,7 @@ table.controls td:first-child {
   display: flex;
   align-items: center;
   gap: 0.4em;
-  cursor: default;
+  cursor: var(--cur-default);
 }
 .sm-tools button {
   min-width: 2.4em;
@@ -1099,7 +1099,7 @@ table.controls td:first-child {
   display: inline-flex;
   align-items: center;
   gap: 0.6em;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   color: var(--muted);
 }
 .picker-native input {
@@ -1108,7 +1108,7 @@ table.controls td:first-child {
   padding: 0;
   border: none;
   background: none;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
 }
 .picker-native input::-webkit-color-swatch-wrapper {
   padding: 0;
@@ -1850,7 +1850,7 @@ table.controls td:first-child {
 .buildbar .fold {
   margin-left: auto;
   pointer-events: auto;
-  cursor: pointer;
+  cursor: var(--cur-pointer);
   padding: 0.1em 0.5em;
   font-size: 0.8em;
   line-height: 1.4;

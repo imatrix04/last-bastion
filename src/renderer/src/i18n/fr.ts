@@ -64,7 +64,7 @@ export const fr = {
   'controls.abilities': 'Capacités actives',
   'controls.direct': 'Choix direct de l\'objet',
   'controls.hint':
-    'On tire automatiquement sur l\'ennemi le plus proche (un Cracheur à portée passe en priorité) et on construit sur la case devant soi. Lancer la vague plus tôt ({skip}) rapporte un bonus · Pause {pause} · Plein écran {full}',
+    'On tire automatiquement sur l\'ennemi le plus proche (un Cracheur à portée passe en priorité) et on construit sur la case devant soi, ou à la souris (clic gauche : poser / réparer · clic droit : améliorer · clic molette : détruire). Lancer la vague plus tôt ({skip}) rapporte un bonus · Pause {pause} · Plein écran {full}',
 
   // ------------------------------------------------------------------ paramètres
   'settings.title': 'Paramètres',
